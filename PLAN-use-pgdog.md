@@ -49,12 +49,12 @@
   - [x] Update helper/dev scripts that reference `pgvisor-proxy` internals (`tests/lib/helper.sh`, `dev-dump-logs.sh`, `dev-loadtest.sh`).
 - Done when: `./test.sh` passes across the Docker Compose integration test suite.
 
-### Phase 5: Update `pgvisor-cli` setup templates and CLI tests [STATUS: TODO]
+### Phase 5: Update `pgvisor-cli` setup templates and CLI tests [STATUS: DONE]
 - Goal: Make `pgvisor setup` generate a PgDog-backed cluster (`docker-compose.yml`, `pgdog.toml`, `users.toml`).
 - Tasks:
-  - [ ] Add `pgdog.toml` and `users.toml` templates in `crates/pgvisor-cli/src/setup/` (one type per file per repo conventions) parameterized with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and TLS options.
-  - [ ] Update `crates/pgvisor-cli/src/setup/compose_template.rs`, `setup_command.rs`, `env_template.rs`, and `commands/up_command.rs` to write `pgdog.toml` + `users.toml` and render the `ghcr.io/pgdogdev/pgdog` service.
-  - [ ] Update CLI tests (`crates/pgvisor-cli/tests/setup_command_test.rs`, `cli_args_test.rs`, `lifecycle_commands_test.rs`) and `tests/test-cli-setup.sh`.
+  - [x] Add `pgdog.toml` and `users.toml` templates in `crates/pgvisor-cli/src/setup/` (one type per file per repo conventions) parameterized with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and TLS options.
+  - [x] Update `crates/pgvisor-cli/src/setup/compose_template.rs`, `setup_command.rs`, `env_template.rs`, and `commands/up_command.rs` to write `pgdog.toml` + `users.toml` and render the `ghcr.io/pgdogdev/pgdog` service.
+  - [x] Update CLI tests (`crates/pgvisor-cli/tests/setup_command_test.rs`, `cli_args_test.rs`, `lifecycle_commands_test.rs`) and `tests/test-cli-setup.sh`.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast -p pgvisor-cli` and `./tests/test-cli-setup.sh` pass.
 
 ### Phase 6: Migrate Docker Swarm stacks, examples, and documentation [STATUS: TODO]

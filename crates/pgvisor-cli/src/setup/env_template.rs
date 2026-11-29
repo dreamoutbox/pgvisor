@@ -6,6 +6,7 @@ use crate::cli::S3Mode;
 use crate::error::CliError;
 use crate::setup::compose_template::ComposeTemplate;
 use crate::setup::generated_secrets::GeneratedSecrets;
+use crate::setup::pgdog_template::PgdogTemplate;
 use crate::setup::setup_options::SetupOptions;
 
 const INIT_S3_BUCKET_SH: &str = r#"#!/usr/bin/env sh
@@ -94,7 +95,8 @@ impl EnvTemplate {
         out
     }
 
-    /// Writes `docker-compose.yml`, `.env` (`0600`), and `scripts/init-s3-bucket.sh` (`0755` if bundled).
+    /// Writes `docker-compose.yml`, `.env` (`0600`), `pgdog/pgdog.toml`, `pgdog/users.toml` (`0600`),
+    /// and `scripts/init-s3-bucket.sh` (`0755` if bundled).
     pub fn write_cluster_files(
         dir: &Path,
         options: &SetupOptions,
@@ -129,6 +131,27 @@ impl EnvTemplate {
             source,
         })?;
         Self::set_permissions(&env_path, 0o600)?;
+
+        let pgdog_dir = dir.join("pgdog");
+        fs::create_dir_all(&pgdog_dir).map_err(|source| CliError::Io {
+            path: pgdog_dir.clone(),
+            source,
+        })?;
+        let pgdog_toml_path = pgdog_dir.join("pgdog.toml");
+        fs::write(&pgdog_toml_path, PgdogTemplate::render_pgdog_toml(options)).map_err(
+            |source| CliError::Io {
+                path: pgdog_toml_path,
+                source,
+            },
+        )?;
+        let users_toml_path = pgdog_dir.join("users.toml");
+        fs::write(&users_toml_path, PgdogTemplate::render_users_toml(secrets)).map_err(
+            |source| CliError::Io {
+                path: users_toml_path.clone(),
+                source,
+            },
+        )?;
+        Self::set_permissions(&users_toml_path, 0o600)?;
 
         if options.s3_mode == S3Mode::Bundled {
             let scripts_dir = dir.join("scripts");

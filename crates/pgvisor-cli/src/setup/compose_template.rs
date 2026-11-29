@@ -19,8 +19,7 @@ impl ComposeTemplate {
         }
         out.push_str("  node1_data:\n");
         out.push_str("  node2_data:\n");
-        out.push_str("  node3_data:\n");
-        out.push_str("  proxy_tls_data:\n\n");
+        out.push_str("  node3_data:\n\n");
         out.push_str("services:\n");
 
         if bundled {
@@ -30,7 +29,7 @@ impl ComposeTemplate {
         out.push_str(&Self::render_node(1, "leader", bundled));
         out.push_str(&Self::render_node(2, "standby", bundled));
         out.push_str(&Self::render_node(3, "standby", bundled));
-        out.push_str(&Self::render_proxy());
+        out.push_str(&Self::render_proxy(options.tls));
         out.push_str(&Self::render_dashboard());
 
         out
@@ -136,34 +135,31 @@ impl ComposeTemplate {
         s
     }
 
-    fn render_proxy() -> String {
-        r#"  pgvisor-proxy:
-    image: ${PGVISOR_IMAGE:-dreamoutbox/pgvisor:latest}
-    entrypoint: ["pgvisor-proxy"]
-    restart: unless-stopped
-    ports:
-      - "${PGVISOR_PROXY_PORT:-5432}:5432"
-    environment:
-      PGVISOR_PROXY_LISTEN: 0.0.0.0:5432
-      PGVISOR_LEADER_ADDR: pgvisor-node1:5432
-      PGVISOR_STANDBY_ADDRS: pgvisor-node2:5432,pgvisor-node3:5432
-      PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET}
-      PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}
-      PGVISOR_TLS_REQUIRED: ${PGVISOR_TLS_REQUIRED:-false}
-      PGVISOR_TLS_CERT_DIR: /var/lib/postgresql/tls
-      RUST_LOG: ${RUST_LOG:-info}
-    volumes:
-      - proxy_tls_data:/var/lib/postgresql/tls
-    depends_on:
-      pgvisor-node1:
-        condition: service_healthy
-      pgvisor-node2:
-        condition: service_healthy
-      pgvisor-node3:
-        condition: service_healthy
-
-"#
-        .to_string()
+    fn render_proxy(tls: bool) -> String {
+        let mut s = String::with_capacity(512);
+        let _ = writeln!(s, "  pgvisor-proxy:");
+        let _ = writeln!(s, "    image: ${{PGDOG_IMAGE:-ghcr.io/pgdogdev/pgdog:v0.1.65}}");
+        let _ = writeln!(s, "    restart: unless-stopped");
+        let _ = writeln!(s, "    ports:");
+        let _ = writeln!(s, "      - \"${{PGVISOR_PROXY_PORT:-5432}}:5432\"");
+        let _ = writeln!(s, "    environment:");
+        let _ = writeln!(s, "      RUST_LOG: ${{RUST_LOG:-info}}");
+        let _ = writeln!(s, "    volumes:");
+        let _ = writeln!(s, "      - ./pgdog/pgdog.toml:/pgdog/pgdog.toml:ro");
+        let _ = writeln!(s, "      - ./pgdog/users.toml:/pgdog/users.toml:ro");
+        if tls {
+            let _ = writeln!(s, "      - ./certs/proxy.crt:/pgdog/tls/proxy.crt:ro");
+            let _ = writeln!(s, "      - ./certs/proxy.key:/pgdog/tls/proxy.key:ro");
+        }
+        let _ = writeln!(s, "    depends_on:");
+        let _ = writeln!(s, "      pgvisor-node1:");
+        let _ = writeln!(s, "        condition: service_healthy");
+        let _ = writeln!(s, "      pgvisor-node2:");
+        let _ = writeln!(s, "        condition: service_healthy");
+        let _ = writeln!(s, "      pgvisor-node3:");
+        let _ = writeln!(s, "        condition: service_healthy");
+        let _ = writeln!(s);
+        s
     }
 
     fn render_dashboard() -> String {

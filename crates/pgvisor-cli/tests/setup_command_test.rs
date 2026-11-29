@@ -82,9 +82,29 @@ fn bundled_setup_generates_rustfs_compose_random_secrets_and_permissions() {
     assert!(compose.contains("rustfs-init:"));
     assert!(compose.contains("pgvisor-node1:"));
     assert!(compose.contains("pgvisor-proxy:"));
+    assert!(compose.contains("ghcr.io/pgdogdev/pgdog:"));
+    assert!(compose.contains("./pgdog/pgdog.toml:/pgdog/pgdog.toml:ro"));
+    assert!(compose.contains("./pgdog/users.toml:/pgdog/users.toml:ro"));
     assert!(compose.contains("pgvisor-dashboard:"));
     assert!(!compose.contains("build:"));
     assert!(!compose.contains("container_name:"));
+
+    let pgdog_toml =
+        std::fs::read_to_string(dir.path().join("pgdog/pgdog.toml")).expect("pgdog.toml");
+    assert!(pgdog_toml.contains("port = 5432"));
+    assert!(pgdog_toml.contains("role = \"auto\""));
+    assert!(pgdog_toml.contains("lsn_check_delay = 0"));
+
+    let users_toml_path = dir.path().join("pgdog/users.toml");
+    let users_toml = std::fs::read_to_string(&users_toml_path).expect("users.toml");
+    assert!(users_toml.contains("name = \"postgres\""));
+    assert!(users_toml.contains("all_databases = true"));
+    let users_mode = std::fs::metadata(&users_toml_path)
+        .expect("users meta")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(users_mode, 0o600);
 
     let env = std::fs::read_to_string(dir.path().join(".env")).expect("env");
     assert!(env.contains("PGVISOR_CLUSTER_ID=test-cluster"));
