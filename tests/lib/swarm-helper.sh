@@ -234,6 +234,7 @@ swarm_init_s3_bucket() {
         --network "${network_name}" \
         -e PGVISOR_S3_ENDPOINT="http://minio:9000" \
         -e PGVISOR_S3_BUCKET="pgvisor-backups" \
+        -e PGVISOR_S3_REGION="us-east-1" \
         -e PGVISOR_S3_ACCESS_KEY="minioadmin" \
         -e PGVISOR_S3_SECRET_KEY="minioadmin" \
         -v /workspace/scripts:/scripts:ro \
