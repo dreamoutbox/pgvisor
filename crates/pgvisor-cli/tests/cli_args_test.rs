@@ -95,6 +95,41 @@ fn parses_logs_with_flags_and_services() {
 }
 
 #[test]
+fn parses_logs_with_flags_after_services() {
+    let args = CliArgs::try_parse_from(["pgvisor", "logs", "pgvisor-proxy", "--tail", "50"])
+        .expect("parse logs with trailing flag");
+
+    match args.command {
+        CliCommand::Logs(logs) => {
+            assert!(!logs.no_follow);
+            assert_eq!(logs.tail, Some(50));
+            assert_eq!(logs.services, vec!["pgvisor-proxy"]);
+        }
+        other => panic!("unexpected command: {other:?}"),
+    }
+
+    let mixed = CliArgs::try_parse_from([
+        "pgvisor",
+        "logs",
+        "pgvisor-node1",
+        "--no-follow",
+        "--tail",
+        "25",
+        "pgvisor-proxy",
+    ])
+    .expect("parse logs with interleaved flags");
+
+    match mixed.command {
+        CliCommand::Logs(logs) => {
+            assert!(logs.no_follow);
+            assert_eq!(logs.tail, Some(25));
+            assert_eq!(logs.services, vec!["pgvisor-node1", "pgvisor-proxy"]);
+        }
+        other => panic!("unexpected command: {other:?}"),
+    }
+}
+
+#[test]
 fn parses_clean_and_restart_flags() {
     let clean = CliArgs::try_parse_from(["pgvisor", "clean", "-y"]).expect("parse clean");
     assert!(matches!(

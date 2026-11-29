@@ -8,7 +8,7 @@ use pgvisor_cli::commands::{
     CleanCommand, DownCommand, LogsCommand, RestartCommand, StatusCommand, UpCommand,
 };
 use pgvisor_cli::config::{ClusterServices, EnvFile};
-use pgvisor_cli::docker::{CommandExecutor, CommandOutput};
+use pgvisor_cli::docker::{CommandExecutor, CommandOutput, SystemCommandExecutor};
 use pgvisor_cli::{CleanArgs, CliError, LogsArgs, RestartArgs, UpArgs};
 use tempfile::TempDir;
 
@@ -261,4 +261,201 @@ fn down_restart_status_and_logs_forward_expected_compose_args() {
         "25".to_string(),
         "pgvisor-node1".to_string(),
     ]));
+}
+
+#[test]
+fn up_build_accepts_parent_directory_dockerfile_and_rejects_missing() {
+    let root = TempDir::new().expect("tempdir");
+    std::fs::write(root.path().join("Dockerfile"), "FROM scratch\n").expect("dockerfile");
+    let examples_dir = root.path().join("examples");
+    std::fs::create_dir(&examples_dir).expect("create examples dir");
+    std::fs::write(
+        examples_dir.join("docker-compose.yml"),
+        "services:\n  pgvisor-node1:\n",
+    )
+    .expect("compose");
+
+    let mock = MockExecutor::new(vec![
+        ok("Docker Compose version v2.29.0"),
+        ok("27.0.0"),
+        ok(""), // build
+        ok(""), // up -d
+        ok("cid-1\n"),
+        ok("running\n"),
+        ok("healthy\n"),
+    ]);
+
+    UpCommand::new(&mock)
+        .with_poll_interval(Duration::from_millis(1))
+        .execute(
+            &examples_dir,
+            &UpArgs {
+                build: true,
+                timeout: 5,
+            },
+            true,
+        )
+        .expect("up --build succeeds with parent Dockerfile");
+
+    let calls = mock.calls();
+    assert!(calls.iter().any(|c| c.ends_with(&["build".to_string()])));
+    assert!(calls
+        .iter()
+        .any(|c| c.ends_with(&["up".to_string(), "-d".to_string()])));
+
+    // Nested directory without Dockerfile in either dir or parent must fail.
+    let isolated_root = TempDir::new().expect("isolated tempdir");
+    let nested_dir = isolated_root.path().join("sub");
+    std::fs::create_dir(&nested_dir).expect("create nested dir");
+    std::fs::write(
+        nested_dir.join("docker-compose.yml"),
+        "services:\n  pgvisor-node1:\n",
+    )
+    .expect("compose");
+
+    let missing_mock = MockExecutor::new(vec![
+        ok("Docker Compose version v2.29.0"),
+        ok("27.0.0"),
+    ]);
+    let err = UpCommand::new(&missing_mock)
+        .execute(
+            &nested_dir,
+            &UpArgs {
+                build: true,
+                timeout: 5,
+            },
+            true,
+        )
+        .expect_err("up --build should fail without Dockerfile");
+    assert!(matches!(err, CliError::InvalidOption(_)));
+}
+
+#[test]
+fn up_copies_env_example_to_env_when_missing_and_preserves_existing() {
+    let dir = TempDir::new().expect("tempdir");
+    std::fs::write(
+        dir.path().join("docker-compose.yml"),
+        "services:\n  pgvisor-node1:\n",
+    )
+    .expect("compose");
+    let example_contents = "PGVISOR_IMAGE=example/pgvisor:dev\nPGVISOR_PORT=15432\n";
+    std::fs::write(dir.path().join(".env.example"), example_contents).expect("env.example");
+
+    let mock = MockExecutor::new(vec![
+        ok("Docker Compose version v2.29.0"),
+        ok("27.0.0"),
+        ok("[]"), // image_exists -> true
+        ok(""),   // up -d
+        ok("cid-1\n"),
+        ok("running\n"),
+        ok("healthy\n"),
+    ]);
+
+    UpCommand::new(&mock)
+        .with_poll_interval(Duration::from_millis(1))
+        .execute(
+            dir.path(),
+            &UpArgs {
+                build: false,
+                timeout: 5,
+            },
+            true,
+        )
+        .expect("up succeeds after copying .env.example");
+
+    let env_path = dir.path().join(".env");
+    assert!(env_path.is_file(), ".env should be created from .env.example");
+    assert_eq!(
+        std::fs::read_to_string(&env_path).expect("read .env"),
+        example_contents
+    );
+
+    let calls = mock.calls();
+    assert!(
+        calls.iter().any(|c| c.contains(&"--env-file".to_string())
+            && c.contains(&env_path.to_string_lossy().into_owned())),
+        "ComposeRunner should receive --env-file pointing to copied .env"
+    );
+    assert!(
+        calls.iter().any(|c| c
+            == &[
+                "docker".to_string(),
+                "image".to_string(),
+                "inspect".to_string(),
+                "example/pgvisor:dev".to_string()
+            ]),
+        "EnvFile should load PGVISOR_IMAGE from copied .env"
+    );
+
+    // Existing .env must not be overwritten by .env.example.
+    std::fs::write(&env_path, "PGVISOR_IMAGE=existing/pgvisor:2.0\n").expect("overwrite .env");
+    let mock_existing = MockExecutor::new(vec![
+        ok("Docker Compose version v2.29.0"),
+        ok("27.0.0"),
+        ok("[]"),
+        ok(""),
+        ok("cid-1\n"),
+        ok("running\n"),
+        ok("healthy\n"),
+    ]);
+    UpCommand::new(&mock_existing)
+        .with_poll_interval(Duration::from_millis(1))
+        .execute(
+            dir.path(),
+            &UpArgs {
+                build: false,
+                timeout: 5,
+            },
+            true,
+        )
+        .expect("up succeeds with existing .env");
+    assert_eq!(
+        std::fs::read_to_string(&env_path).expect("read preserved .env"),
+        "PGVISOR_IMAGE=existing/pgvisor:2.0\n"
+    );
+}
+
+#[test]
+fn up_ready_banner_resolves_proxy_port_with_pgvisor_port_fallback() {
+    let both = EnvFile::parse(
+        "PGVISOR_PROXY_PORT=25432\nPGVISOR_PORT=15432\n",
+        Path::new(".env"),
+    )
+    .expect("parse both");
+    assert_eq!(UpCommand::resolve_proxy_port(&both), "25432");
+    assert!(UpCommand::format_ready_banner(&both).contains("localhost:25432"));
+
+    let fallback = EnvFile::parse("PGVISOR_PORT=15432\n", Path::new(".env")).expect("parse fallback");
+    assert_eq!(UpCommand::resolve_proxy_port(&fallback), "15432");
+    let fallback_banner = UpCommand::format_ready_banner(&fallback);
+    assert!(fallback_banner.contains("localhost:15432"));
+    assert!(fallback_banner.contains("psql -h localhost -p 15432"));
+
+    let default_env = EnvFile::default();
+    assert_eq!(UpCommand::resolve_proxy_port(&default_env), "5432");
+    assert!(UpCommand::format_ready_banner(&default_env).contains("localhost:5432"));
+}
+
+#[cfg(unix)]
+#[test]
+fn system_command_executor_treats_sigint_as_clean_exit() {
+    let executor = SystemCommandExecutor;
+
+    let code_130 = executor
+        .run_interactive("sh", &["-c", "exit 130"])
+        .expect("exit 130 should be treated as clean SIGINT exit");
+    assert_eq!(code_130, 0);
+
+    let sigint = executor
+        .run_interactive("sh", &["-c", "kill -INT $$"])
+        .expect("SIGINT termination should be treated as clean exit");
+    assert_eq!(sigint, 0);
+
+    let failure = executor
+        .run_interactive("sh", &["-c", "exit 1"])
+        .expect_err("non-zero exit should still return CommandFailed");
+    assert!(matches!(
+        failure,
+        CliError::CommandFailed { status_code: 1, .. }
+    ));
 }

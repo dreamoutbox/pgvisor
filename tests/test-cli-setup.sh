@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# End-to-End Integration Test for `pgvisor` CLI (setup -> up -> SQL -> restart -> down -> clean)
+# End-to-End Integration Test for `pgvisor` CLI (setup -> up -> logs -> SQL -> restart -> down -> clean)
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,6 +66,10 @@ fi
 echo "Starting cluster with pgvisor up..."
 "${PGVISOR_BIN}" -C "${TMP_DIR}" up --timeout 120
 "${PGVISOR_BIN}" -C "${TMP_DIR}" status
+
+echo "Verifying pgvisor logs..."
+"${PGVISOR_BIN}" -C "${TMP_DIR}" logs --no-follow --tail 5
+"${PGVISOR_BIN}" -C "${TMP_DIR}" logs --no-follow --tail 5 pgvisor-proxy
 
 echo "Verifying SQL write and polling read through proxy..."
 write_ok=false

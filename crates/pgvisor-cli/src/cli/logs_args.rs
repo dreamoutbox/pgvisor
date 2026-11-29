@@ -12,6 +12,5 @@ pub struct LogsArgs {
     pub tail: Option<u32>,
 
     /// Optional service names to filter log output.
-    #[arg(trailing_var_arg = true)]
     pub services: Vec<String>,
 }

@@ -1,10 +1,13 @@
 use std::env;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 
 use crate::docker::command_executor::CommandExecutor;
 use crate::docker::command_output::CommandOutput;
 use crate::error::CliError;
+
+const SIGINT_SIGNAL: i32 = 2;
+const SIGINT_EXIT_CODE: i32 = 130;
 
 /// Default `CommandExecutor` backed by `std::process::Command`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -17,6 +20,20 @@ impl SystemCommandExecutor {
         } else {
             format!("{program} {}", args.join(" "))
         }
+    }
+
+    fn is_sigint(status: &ExitStatus) -> bool {
+        if status.code() == Some(SIGINT_EXIT_CODE) {
+            return true;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::ExitStatusExt;
+            if status.signal() == Some(SIGINT_SIGNAL) {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -47,6 +64,10 @@ impl CommandExecutor for SystemCommandExecutor {
                 path: PathBuf::from(program),
                 source,
             })?;
+
+        if Self::is_sigint(&status) {
+            return Ok(0);
+        }
 
         let code = status.code().unwrap_or(-1);
         if code != 0 {
