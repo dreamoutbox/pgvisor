@@ -36,7 +36,7 @@ archive_command = '<sidecar_bin> archive %p %f'
 When PostgreSQL completes a WAL segment (or switches WAL via `pg_switch_wal()`), its archiver process executes `<sidecar_bin> archive %p %f`:
 
 1. **CLI dispatch (`crates/pgvisor-sidecar/src/main.rs`):** Before initializing the HTTP servers or supervisor, `main()` checks `args[1]` for `"archive"` / `"archive-wal"` and calls `wal::run_archive_wal(&args[2], &args[3])`.
-2. **S3 operator setup (`crates/pgvisor-sidecar/src/wal.rs`):** `run_archive_wal` calls `sidecar_backup_config_from_env()` (which delegates to `BackupScheduleConfig::from_env()` reading `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, `PGVISOR_S3_SECRET_KEY`, and `PGVISOR_CLUSTER_ID`, defaulting the endpoint to `http://minio:9000` in-cluster) and calls `build_operator()`.
+2. **S3 operator setup (`crates/pgvisor-sidecar/src/wal.rs`):** `run_archive_wal` calls `BackupScheduleConfig::from_env()` reading `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_REGION` (default `us-east-1`), `PGVISOR_S3_ACCESS_KEY`, `PGVISOR_S3_SECRET_KEY`, and `PGVISOR_CLUSTER_ID`. If required `PGVISOR_S3_*` variables are missing (or legacy `S3_*` variables are set), it emits a clear warning without falling back to default credentials/endpoints and exits non-zero.
 3. **OpenDAL upload (`crates/pgvisor-core/src/backup/manager.rs`):** `BackupManager::archive_wal(source_path, file_name)` opens the local WAL file (`%p`), reads it into a `Vec<u8>`, and writes it to OpenDAL at:
    ```text
    clusters/<cluster_id>/wal/<file_name>
@@ -173,9 +173,9 @@ In `crates/pgvisor-sidecar/src/api/backup/orchestrator.rs::restore_backup_locked
 
 1. **`RecoveryTarget::Latest` archive recovery (`recovery.signal`) — Resolved:**
    - Added `enable_recovery: bool` to `PostgresConfig` (`crates/pgvisor-sidecar/src/config.rs`) and set it in `generate_staging_config` for all `RecoveryTarget` variants so `RecoveryTarget::Latest` creates `recovery.signal` and sets `recovery_target_timeline = 'latest'`.
-2. **S3 env var consistency — Resolved:**
-   - Standardized all crates, compose/stack files, and scripts on `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, and `PGVISOR_S3_SECRET_KEY`, and unified `crates/pgvisor-sidecar/src/wal.rs` onto `sidecar_backup_config_from_env()` / `BackupScheduleConfig::from_env()`.
-   - Note: `BackupScheduleConfig::build_operator()` still uses `.region("us-east-1")`.
+2. **S3 env var consistency, region, & explicit warnings — Resolved:**
+   - Standardized all crates, compose/stack files, and scripts on `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_REGION` (default `us-east-1`), `PGVISOR_S3_ACCESS_KEY`, and `PGVISOR_S3_SECRET_KEY`, and unified `crates/pgvisor-sidecar/src/wal.rs` onto `BackupScheduleConfig::from_env()`.
+   - Removed silent `http://minio:9000` / `pgvisor-backups` / `minioadmin` fallbacks when `PGVISOR_S3_*` env vars are unset; sidecar and dashboard now log explicit warnings (and warn when legacy `S3_*` vars are detected).
 3. **Shadow recovery timeout & `archive_timeout` — Resolved:**
    - `wait_shadow_ready` now uses `PGVISOR_RESTORE_TIMEOUT_SECS` (default `300` seconds, minimum `15` seconds) instead of a hardcoded 15-second limit.
    - `ConfigGenerator` now writes `archive_timeout` when `PGVISOR_ARCHIVE_TIMEOUT_SECS` is set (default `60` seconds; `0` disables).

@@ -91,14 +91,14 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 7: Remove silent S3 default fallbacks and warn on missing/legacy env vars [STATUS: TODO]
+### Phase 7: Remove silent S3 default fallbacks and warn on missing/legacy env vars [STATUS: DONE]
 - Goal: Never silently fall back to `http://minio:9000` / `pgvisor-backups` / `minioadmin` when `PGVISOR_S3_*` vars are missing; emit clear warnings (including legacy `S3_*` detection) instead.
 - Tasks:
-  - [ ] Add `BackupError::ConfigMissing(String)` in `crates/pgvisor-core/src/backup/manager.rs`.
-  - [ ] Update `BackupScheduleConfig::from_env()` to leave `minio_endpoint`, `minio_bucket`, `access_key`, and `secret_key` empty when their `PGVISOR_S3_*` env vars are unset (no silent dev defaults), add `missing_s3_env_vars(&self)` and `warn_if_unconfigured(&self)` (warning on missing `PGVISOR_S3_*` vars and detecting legacy `S3_*` vars), and have `build_operator()` return `Err(BackupError::ConfigMissing(...))` when any required S3 var is empty.
-  - [ ] Update `crates/pgvisor-sidecar/src/wal.rs` to remove `DEFAULT_SIDECAR_S3_ENDPOINT` fallback, call `warn_if_unconfigured()`, and emit clear warnings to stderr on missing `PGVISOR_S3_*` / legacy `S3_*` vars in `run_archive_wal` and `run_restore_wal`.
-  - [ ] Update `crates/pgvisor-dashboard/src/client/client_dashboard_state.rs` to warn when `PGVISOR_S3_ENDPOINT` or `PGVISOR_S3_BUCKET` is missing (noting legacy `S3_*` if set) instead of silently defaulting to `http://minio:9000` / `pgvisor-backups`.
-  - [ ] Add unit tests verifying missing `PGVISOR_S3_*` vars fail `build_operator()` with `BackupError::ConfigMissing` and return the expected missing var list, and update `PGVISOR_WAL.md`.
+  - [x] Add `BackupError::ConfigMissing(String)` in `crates/pgvisor-core/src/backup/manager.rs`.
+  - [x] Update `BackupScheduleConfig::from_env()` to leave `minio_endpoint`, `minio_bucket`, `access_key`, and `secret_key` empty when their `PGVISOR_S3_*` env vars are unset (no silent dev defaults), add `missing_s3_env_vars(&self)` and `warn_if_unconfigured(&self)` (warning on missing `PGVISOR_S3_*` vars and detecting legacy `S3_*` vars), and have `build_operator()` return `Err(BackupError::ConfigMissing(...))` when any required S3 var is empty.
+  - [x] Update `crates/pgvisor-sidecar/src/wal.rs` to remove `DEFAULT_SIDECAR_S3_ENDPOINT` fallback, call `warn_if_unconfigured()`, and emit clear warnings to stderr on missing `PGVISOR_S3_*` / legacy `S3_*` vars in `run_archive_wal` and `run_restore_wal`.
+  - [x] Update `crates/pgvisor-dashboard/src/client/client_dashboard_state.rs` to warn when `PGVISOR_S3_ENDPOINT` or `PGVISOR_S3_BUCKET` is missing (noting legacy `S3_*` if set) instead of silently defaulting to `http://minio:9000` / `pgvisor-backups`.
+  - [x] Add unit tests verifying missing `PGVISOR_S3_*` vars fail `build_operator()` with `BackupError::ConfigMissing` and return the expected missing var list, and update `PGVISOR_WAL.md`.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast` passes across the workspace with no silent S3 credential/endpoint fallbacks in `from_env()` or `wal.rs`.
 
 ---

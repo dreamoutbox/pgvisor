@@ -4,9 +4,7 @@ use std::process::{ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
-use pgvisor_core::node::{
-    LogLevel, NodeConfigResponse, NodeConfigType, NodeLogEntry,
-};
+use pgvisor_core::node::{LogLevel, NodeConfigResponse, NodeConfigType, NodeLogEntry};
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
@@ -63,7 +61,9 @@ impl PostgresSupervisor {
     pub fn new(data_dir: impl AsRef<Path>) -> Self {
         Self::with_log_buffer(
             data_dir,
-            Arc::new(std::sync::RwLock::new(VecDeque::with_capacity(MAX_LOG_ENTRIES))),
+            Arc::new(std::sync::RwLock::new(VecDeque::with_capacity(
+                MAX_LOG_ENTRIES,
+            ))),
         )
     }
 
@@ -612,7 +612,10 @@ impl PostgresSupervisor {
     ///
     /// # Returns
     /// Path to the extracted staging data directory.
-    pub async fn prepare_staging_directory(&self, tar_bytes: &[u8]) -> Result<PathBuf, SupervisorError> {
+    pub async fn prepare_staging_directory(
+        &self,
+        tar_bytes: &[u8],
+    ) -> Result<PathBuf, SupervisorError> {
         let staging_dir = self.staging_data_dir();
         info!(dir = ?staging_dir, "Preparing clean staging data directory for shadow restore");
 
@@ -633,7 +636,9 @@ impl PostgresSupervisor {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let _ = tokio::fs::set_permissions(&staging_dir, std::fs::Permissions::from_mode(0o700)).await;
+            let _ =
+                tokio::fs::set_permissions(&staging_dir, std::fs::Permissions::from_mode(0o700))
+                    .await;
         }
 
         let temp_tar = staging_dir.join("restore_snapshot.tar.gz");
@@ -714,7 +719,11 @@ impl PostgresSupervisor {
 
         let mut child = cmd.spawn()?;
         let pid = child.id().unwrap_or(0);
-        info!(pid, port = staging_config.port, "Shadow postgres process spawned");
+        info!(
+            pid,
+            port = staging_config.port,
+            "Shadow postgres process spawned"
+        );
 
         if let Some(stdout) = child.stdout.take() {
             tokio::spawn(async move {
@@ -780,7 +789,10 @@ impl PostgresSupervisor {
 
                 if let Ok(s) = status {
                     if s.success() {
-                        info!(port, "Shadow Postgres finished recovery and is accepting connections");
+                        info!(
+                            port,
+                            "Shadow Postgres finished recovery and is accepting connections"
+                        );
                         return Ok(());
                     }
                 }
@@ -798,11 +810,7 @@ impl PostgresSupervisor {
     /// Stops the shadow PostgreSQL process cleanly using `pg_ctl stop -m fast` and waits for child exit.
     ///
     /// If `pg_ctl` fails or times out, forcefully kills the child process.
-    pub async fn stop_shadow_postgres(
-        &self,
-        mut child: Child,
-        staging_dir: &Path,
-    ) {
+    pub async fn stop_shadow_postgres(&self, mut child: Child, staging_dir: &Path) {
         info!(dir = ?staging_dir, "Stopping shadow PostgreSQL process");
         let status = Command::new("pg_ctl")
             .arg("stop")
@@ -879,7 +887,10 @@ impl PostgresSupervisor {
         let staging_config = Self::generate_staging_config(config, recovery_target);
 
         // 4. Spawn shadow Postgres process on staging directory
-        let mut shadow_child = match self.spawn_shadow_postgres(&staging_dir, &staging_config).await {
+        let mut shadow_child = match self
+            .spawn_shadow_postgres(&staging_dir, &staging_config)
+            .await
+        {
             Ok(child) => child,
             Err(e) => {
                 self.clean_staging_directory().await;
@@ -895,14 +906,24 @@ impl PostgresSupervisor {
 
         // 5. Wait for shadow recovery and promote
         let shadow_retries = Self::parse_restore_timeout_retries(
-            std::env::var("PGVISOR_RESTORE_TIMEOUT_SECS").ok().as_deref(),
+            std::env::var("PGVISOR_RESTORE_TIMEOUT_SECS")
+                .ok()
+                .as_deref(),
         );
         let wait_result = self
-            .wait_shadow_ready(&mut shadow_child, &staging_dir, staging_config.port, shadow_retries)
+            .wait_shadow_ready(
+                &mut shadow_child,
+                &staging_dir,
+                staging_config.port,
+                shadow_retries,
+            )
             .await;
 
         if let Err(e) = wait_result {
-            warn!(?e, "Shadow PostgreSQL recovery failed, rolling back staging directory");
+            warn!(
+                ?e,
+                "Shadow PostgreSQL recovery failed, rolling back staging directory"
+            );
             self.stop_shadow_postgres(shadow_child, &staging_dir).await;
             self.clean_staging_directory().await;
 
@@ -1150,7 +1171,10 @@ impl PostgresSupervisor {
     }
 
     /// Reads a diagnostic or configuration file from the PostgreSQL data directory.
-    pub async fn read_node_file(&self, config_type: NodeConfigType) -> Result<NodeConfigResponse, SupervisorError> {
+    pub async fn read_node_file(
+        &self,
+        config_type: NodeConfigType,
+    ) -> Result<NodeConfigResponse, SupervisorError> {
         let filename = config_type.filename();
         let path = self.data_dir.join(filename);
         let path_str = path.to_string_lossy().to_string();
@@ -1171,7 +1195,9 @@ impl PostgresSupervisor {
         let metadata = tokio::fs::metadata(&path).await?;
         let size_bytes = metadata.len();
         let modified_at_ms = metadata.modified().ok().and_then(|t| {
-            t.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_millis() as u64)
+            t.duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .map(|d| d.as_millis() as u64)
         });
 
         // Limit read size to 1MB to prevent excessive memory consumption
@@ -1225,7 +1251,8 @@ mod tests {
         };
 
         let dummy_tar = vec![0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff];
-        let target = pgvisor_core::backup::RecoveryTarget::Time("2026-09-05 05:00:00 UTC".to_string());
+        let target =
+            pgvisor_core::backup::RecoveryTarget::Time("2026-09-05 05:00:00 UTC".to_string());
         let res = supervisor
             .restore_from_snapshot(&dummy_tar, &config, Some(&target))
             .await;
@@ -1239,8 +1266,12 @@ mod tests {
         let supervisor = PostgresSupervisor::new(dir.path());
         assert_eq!(supervisor.total_buffered_logs().await, 0);
 
-        supervisor.append_log(LogLevel::Info, "test log line 1").await;
-        supervisor.append_log(LogLevel::Warn, "test log line 2").await;
+        supervisor
+            .append_log(LogLevel::Info, "test log line 1")
+            .await;
+        supervisor
+            .append_log(LogLevel::Warn, "test log line 2")
+            .await;
         assert_eq!(supervisor.total_buffered_logs().await, 2);
 
         let logs = supervisor.recent_logs(10).await;
@@ -1261,16 +1292,30 @@ mod tests {
         let supervisor = PostgresSupervisor::new(dir.path());
 
         // File does not exist
-        let resp = supervisor.read_node_file(NodeConfigType::PostgresqlConf).await.unwrap();
+        let resp = supervisor
+            .read_node_file(NodeConfigType::PostgresqlConf)
+            .await
+            .unwrap();
         assert!(!resp.exists);
         assert_eq!(resp.content, "");
-        assert_eq!(resp.path, dir.path().join("postgresql.conf").to_string_lossy().to_string());
+        assert_eq!(
+            resp.path,
+            dir.path()
+                .join("postgresql.conf")
+                .to_string_lossy()
+                .to_string()
+        );
 
         // Create file
         let conf_path = dir.path().join("postgresql.conf");
-        tokio::fs::write(&conf_path, "port = 5432\nshared_buffers = 128MB\n").await.unwrap();
+        tokio::fs::write(&conf_path, "port = 5432\nshared_buffers = 128MB\n")
+            .await
+            .unwrap();
 
-        let resp2 = supervisor.read_node_file(NodeConfigType::PostgresqlConf).await.unwrap();
+        let resp2 = supervisor
+            .read_node_file(NodeConfigType::PostgresqlConf)
+            .await
+            .unwrap();
         assert!(resp2.exists);
         assert_eq!(resp2.filename, "postgresql.conf");
         assert_eq!(resp2.path, conf_path.to_string_lossy().to_string());
@@ -1313,11 +1358,10 @@ mod tests {
         };
 
         // Time target
-        let time_target = pgvisor_core::backup::RecoveryTarget::Time("2026-11-12 06:45:00 UTC".to_string());
-        let staging_config = PostgresSupervisor::generate_staging_config(
-            &base_config,
-            Some(&time_target),
-        );
+        let time_target =
+            pgvisor_core::backup::RecoveryTarget::Time("2026-11-12 06:45:00 UTC".to_string());
+        let staging_config =
+            PostgresSupervisor::generate_staging_config(&base_config, Some(&time_target));
 
         assert_eq!(staging_config.port, 5433);
         assert!(staging_config.primary_conninfo.is_none());
@@ -1338,39 +1382,50 @@ mod tests {
 
         // XID target
         let xid_target = pgvisor_core::backup::RecoveryTarget::Xid("10050".to_string());
-        let staging_xid = PostgresSupervisor::generate_staging_config(
-            &base_config,
-            Some(&xid_target),
-        );
+        let staging_xid =
+            PostgresSupervisor::generate_staging_config(&base_config, Some(&xid_target));
 
         assert_eq!(staging_xid.port, 5433);
         assert!(staging_xid.enable_recovery);
         assert_eq!(staging_xid.recovery_target_xid.as_deref(), Some("10050"));
         assert_eq!(staging_xid.recovery_target_inclusive, Some(true));
-        assert_eq!(staging_xid.recovery_target_action.as_deref(), Some("promote"));
+        assert_eq!(
+            staging_xid.recovery_target_action.as_deref(),
+            Some("promote")
+        );
 
         // Latest target
         let latest_target = pgvisor_core::backup::RecoveryTarget::Latest;
-        let staging_latest = PostgresSupervisor::generate_staging_config(
-            &base_config,
-            Some(&latest_target),
-        );
+        let staging_latest =
+            PostgresSupervisor::generate_staging_config(&base_config, Some(&latest_target));
 
         assert_eq!(staging_latest.port, 5433);
         assert!(staging_latest.enable_recovery);
         assert!(staging_latest.primary_conninfo.is_none());
         assert!(staging_latest.recovery_target_time.is_none());
         assert!(staging_latest.recovery_target_xid.is_none());
-        assert_eq!(staging_latest.recovery_target_action.as_deref(), Some("promote"));
+        assert_eq!(
+            staging_latest.recovery_target_action.as_deref(),
+            Some("promote")
+        );
         assert!(staging_latest.restore_command.is_some());
     }
 
     #[test]
     fn test_parse_restore_timeout_retries() {
         assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(None), 600);
-        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("600")), 1200);
-        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("5")), 30);
-        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("bad")), 600);
+        assert_eq!(
+            PostgresSupervisor::parse_restore_timeout_retries(Some("600")),
+            1200
+        );
+        assert_eq!(
+            PostgresSupervisor::parse_restore_timeout_retries(Some("5")),
+            30
+        );
+        assert_eq!(
+            PostgresSupervisor::parse_restore_timeout_retries(Some("bad")),
+            600
+        );
     }
 
     #[tokio::test]
@@ -1378,17 +1433,23 @@ mod tests {
         let dir = tempdir().unwrap();
         let prod_data = dir.path().join("pgdata");
         tokio::fs::create_dir_all(&prod_data).await.unwrap();
-        tokio::fs::write(prod_data.join("PG_VERSION"), "16\n").await.unwrap();
+        tokio::fs::write(prod_data.join("PG_VERSION"), "16\n")
+            .await
+            .unwrap();
 
         let supervisor = PostgresSupervisor::new(&prod_data);
         let dummy_corrupt_tar = vec![0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff];
 
-        let result = supervisor.prepare_staging_directory(&dummy_corrupt_tar).await;
+        let result = supervisor
+            .prepare_staging_directory(&dummy_corrupt_tar)
+            .await;
         assert!(result.is_err());
 
         // Production data must remain completely intact
         assert!(prod_data.join("PG_VERSION").exists());
-        let prod_content = tokio::fs::read_to_string(prod_data.join("PG_VERSION")).await.unwrap();
+        let prod_content = tokio::fs::read_to_string(prod_data.join("PG_VERSION"))
+            .await
+            .unwrap();
         assert_eq!(prod_content, "16\n");
 
         // Staging directory must be cleaned up on failure
@@ -1400,7 +1461,9 @@ mod tests {
         let dir = tempdir().unwrap();
         let prod_data = dir.path().join("pgdata");
         tokio::fs::create_dir_all(&prod_data).await.unwrap();
-        tokio::fs::write(prod_data.join("PG_VERSION"), "16\n").await.unwrap();
+        tokio::fs::write(prod_data.join("PG_VERSION"), "16\n")
+            .await
+            .unwrap();
 
         let supervisor = PostgresSupervisor::new(&prod_data);
         supervisor.set_status(ProcessStatus::Running).await;
@@ -1411,7 +1474,8 @@ mod tests {
         };
 
         let dummy_corrupt_tar = vec![0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff];
-        let target = pgvisor_core::backup::RecoveryTarget::Time("2026-11-12 06:45:00 UTC".to_string());
+        let target =
+            pgvisor_core::backup::RecoveryTarget::Time("2026-11-12 06:45:00 UTC".to_string());
         let result = supervisor
             .restore_from_snapshot(&dummy_corrupt_tar, &config, Some(&target))
             .await;
@@ -1420,7 +1484,9 @@ mod tests {
 
         // Production data remains untouched
         assert!(prod_data.join("PG_VERSION").exists());
-        let content = tokio::fs::read_to_string(prod_data.join("PG_VERSION")).await.unwrap();
+        let content = tokio::fs::read_to_string(prod_data.join("PG_VERSION"))
+            .await
+            .unwrap();
         assert_eq!(content, "16\n");
 
         // Staging directory was cleanly removed
@@ -1436,11 +1502,7 @@ mod tests {
         let supervisor = PostgresSupervisor::new(dir.path().join("pgdata"));
 
         // Spawn a short-lived process that exits with status 1 to simulate recovery failure
-        let mut child = Command::new("sh")
-            .arg("-c")
-            .arg("exit 1")
-            .spawn()
-            .unwrap();
+        let mut child = Command::new("sh").arg("-c").arg("exit 1").spawn().unwrap();
 
         // Give the process a moment to exit
         tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;

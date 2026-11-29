@@ -31,6 +31,9 @@ pub enum BackupError {
 
     #[error("Invalid backup archive: {0}")]
     ArchiveFormat(String),
+
+    #[error("S3 backup storage not configured; missing environment variable(s): {0}")]
+    ConfigMissing(String),
 }
 
 /// Type of backup snapshot performed.
@@ -92,15 +95,31 @@ impl Default for BackupScheduleConfig {
 }
 
 impl BackupScheduleConfig {
-    /// Loads backup configuration from environment variables with fallback to defaults.
+    /// Loads backup configuration from `PGVISOR_S3_*` and `PGVISOR_BACKUP_*` environment variables.
+    ///
+    /// Required S3 connection fields (`minio_endpoint`, `minio_bucket`, `access_key`, `secret_key`)
+    /// are left empty when their `PGVISOR_S3_*` variables are unset so callers never silently fall
+    /// back to development defaults.
     pub fn from_env() -> Self {
-        let mut cfg = Self::default();
+        let mut cfg = Self {
+            minio_endpoint: String::new(),
+            minio_bucket: String::new(),
+            access_key: String::new(),
+            secret_key: String::new(),
+            ..Self::default()
+        };
 
         if let Ok(v) = std::env::var("PGVISOR_S3_ENDPOINT") {
-            cfg.minio_endpoint = v;
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                cfg.minio_endpoint = trimmed.to_string();
+            }
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_BUCKET") {
-            cfg.minio_bucket = v;
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                cfg.minio_bucket = trimmed.to_string();
+            }
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_REGION") {
             let trimmed = v.trim();
@@ -109,10 +128,16 @@ impl BackupScheduleConfig {
             }
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_ACCESS_KEY") {
-            cfg.access_key = v;
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                cfg.access_key = trimmed.to_string();
+            }
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_SECRET_KEY") {
-            cfg.secret_key = v;
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                cfg.secret_key = trimmed.to_string();
+            }
         }
 
         if let Ok(v) = std::env::var("PGVISOR_BACKUP_KEEP_COUNT")
@@ -158,8 +183,67 @@ impl BackupScheduleConfig {
         cfg
     }
 
-    /// Creates an OpenDAL S3 Operator targeting the configured MinIO / S3 endpoint.
+    /// Returns the names of any required `PGVISOR_S3_*` environment variables that are empty/unset.
+    pub fn missing_s3_env_vars(&self) -> Vec<&'static str> {
+        let mut missing = Vec::new();
+        if self.minio_endpoint.trim().is_empty() {
+            missing.push("PGVISOR_S3_ENDPOINT");
+        }
+        if self.minio_bucket.trim().is_empty() {
+            missing.push("PGVISOR_S3_BUCKET");
+        }
+        if self.access_key.trim().is_empty() {
+            missing.push("PGVISOR_S3_ACCESS_KEY");
+        }
+        if self.secret_key.trim().is_empty() {
+            missing.push("PGVISOR_S3_SECRET_KEY");
+        }
+        missing
+    }
+
+    /// Detects any legacy unprefixed `S3_*` environment variables still present in the process environment.
+    pub fn detected_legacy_s3_env_vars() -> Vec<&'static str> {
+        const LEGACY_VARS: [&str; 5] = [
+            "S3_ENDPOINT",
+            "S3_BUCKET",
+            "S3_REGION",
+            "S3_ACCESS_KEY",
+            "S3_SECRET_KEY",
+        ];
+        LEGACY_VARS
+            .into_iter()
+            .filter(|name| std::env::var(name).is_ok_and(|v| !v.trim().is_empty()))
+            .collect()
+    }
+
+    /// Logs warnings when required `PGVISOR_S3_*` variables are missing or legacy `S3_*` variables are set.
+    pub fn warn_if_unconfigured(&self) {
+        let legacy = Self::detected_legacy_s3_env_vars();
+        if !legacy.is_empty() {
+            warn!(
+                legacy_vars = %legacy.join(", "),
+                "Detected unsupported legacy S3_* environment variable(s); rename them to PGVISOR_S3_*"
+            );
+        }
+
+        let missing = self.missing_s3_env_vars();
+        if !missing.is_empty() {
+            warn!(
+                missing_vars = %missing.join(", "),
+                "S3 backup/WAL storage is not configured; set required PGVISOR_S3_* environment variables (no default fallback)"
+            );
+        }
+    }
+
+    /// Creates an OpenDAL S3 Operator targeting the configured S3 endpoint.
+    ///
+    /// Returns `Err(BackupError::ConfigMissing)` if any required S3 setting is empty.
     pub fn build_operator(&self) -> Result<Operator, BackupError> {
+        let missing = self.missing_s3_env_vars();
+        if !missing.is_empty() {
+            return Err(BackupError::ConfigMissing(missing.join(", ")));
+        }
+
         let mut builder = opendal::services::S3::default();
         builder = builder
             .endpoint(&self.minio_endpoint)
@@ -844,6 +928,40 @@ mod tests {
         std::env::remove_var("PGVISOR_BACKUP_FULL_CRON");
         std::env::remove_var("PGVISOR_BACKUP_INCREMENTAL_CRON");
         std::env::remove_var("PGVISOR_BACKUP_CRON_ENABLED");
+    }
+
+    #[test]
+    fn test_backup_schedule_from_env_missing_s3_does_not_fallback() {
+        std::env::remove_var("PGVISOR_S3_ENDPOINT");
+        std::env::remove_var("PGVISOR_S3_BUCKET");
+        std::env::remove_var("PGVISOR_S3_ACCESS_KEY");
+        std::env::remove_var("PGVISOR_S3_SECRET_KEY");
+        std::env::set_var("S3_ENDPOINT", "http://legacy:9000");
+
+        let config = BackupScheduleConfig::from_env();
+        assert!(config.minio_endpoint.is_empty());
+        assert!(config.minio_bucket.is_empty());
+        assert!(config.access_key.is_empty());
+        assert!(config.secret_key.is_empty());
+        assert_eq!(
+            config.missing_s3_env_vars(),
+            vec![
+                "PGVISOR_S3_ENDPOINT",
+                "PGVISOR_S3_BUCKET",
+                "PGVISOR_S3_ACCESS_KEY",
+                "PGVISOR_S3_SECRET_KEY",
+            ]
+        );
+        assert_eq!(
+            BackupScheduleConfig::detected_legacy_s3_env_vars(),
+            vec!["S3_ENDPOINT"]
+        );
+        assert!(matches!(
+            config.build_operator(),
+            Err(BackupError::ConfigMissing(_))
+        ));
+
+        std::env::remove_var("S3_ENDPOINT");
     }
 
     #[test]
