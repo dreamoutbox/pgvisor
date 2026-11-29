@@ -271,7 +271,7 @@
 
 - [x] fix ./pgvisorctl.sh usages leftover. use pgvisor-cli instead
 
-- [ ] remove `crates/pgvisor-proxy` and use `https://github.com/pgdogdev/pgdog`. (new git branch `experimental/use-pgdog`)
+- [x] remove `crates/pgvisor-proxy` and use `https://github.com/pgdogdev/pgdog`. (new git branch `experimental/use-pgdog`)
 
 ---
 

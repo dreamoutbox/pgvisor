@@ -11,7 +11,7 @@
 
 ## Features
 
-- **🔀 L7 Connection Proxy** — Native PostgreSQL wire protocol proxy with transaction-level pooling, transparent read/write splitting (writes to leader, reads to standbys), and zero-downtime failover request buffering.
+- **L7 Connection Proxy (PgDog)** — Powered by `ghcr.io/pgdogdev/pgdog` (`:5432`) for transaction-level pooling, transparent read/write splitting (writes to leader, reads to standbys), and automatic primary/replica role detection via LSN checks.
 - **🛡️ Raft High Availability** — Peer-to-peer OpenRaft consensus with Quorum Lease fencing (`pg_ctl stop -m immediate` in 1,200ms) to strictly eliminate split-brain writes without Etcd or Consul.
 - **🗄️ Sidecar Supervisor** — Container process reaper and supervisor handling automated PostgreSQL config generation, replica bootstrapping, and dynamic cluster scaling.
 - **☁️ Continuous Backup & PITR** — Streaming WAL archiving and automated basebackups via OpenDAL (MinIO, S3, R2, GCS) with second-precision Point-In-Time-Recovery.

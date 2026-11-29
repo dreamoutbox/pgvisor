@@ -6,7 +6,7 @@
 
 ```mermaid
 graph TD
-    Client["PostgreSQL Clients (psql / Applications)"] -->|Postgres Wire Protocol 3.0 (:5432)| Proxy["pgvisor-proxy (SQL-Only Port 5432)"]
+    Client["PostgreSQL Clients (psql / Applications)"] -->|Postgres Wire Protocol 3.0 (:5432)| Proxy["pgvisor-proxy (PgDog Port 5432)"]
     Proxy -->|Read-Write Queries| LeaderPG["PostgreSQL Leader (Port 5432)"]
     Proxy -->|Read-Only Queries| StandbyPG1["PostgreSQL Standby 1 (Port 5432)"]
     Proxy -->|Read-Only Queries| StandbyPG2["PostgreSQL Standby 2 (Port 5432)"]
@@ -48,11 +48,12 @@ pgvisor/
 ├── reset-docker-compose.sh          # Wipe volumes and recreate dev services
 ├── ARCHITECTURE.md                  # This canonical architecture specification
 ├── AGENTS.md                        # Guidelines & cautions for AI coding agents
+├── pgdog/                           # PgDog proxy configs (pgdog.toml, pgdog.tls.toml, users.toml)
 └── crates/
     ├── pgvisor-core/                # Shared domain logic, protocol codec, consensus & backup
-    ├── pgvisor-proxy/               # L7 Postgres wire protocol proxy & connection pooler
     ├── pgvisor-sidecar/             # Container PID 1 Postgres supervisor & Raft engine
-    └── pgvisor-dashboard/           # Axum + Askama web dashboard and guarded SQL console
+    ├── pgvisor-dashboard/           # Axum + Askama web dashboard and guarded SQL console
+    └── pgvisor-cli/                 # Native Rust CLI for server setup and lifecycle management
 ```
 
 ### Responsibility Matrix

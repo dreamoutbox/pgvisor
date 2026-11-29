@@ -260,32 +260,20 @@ services:
       timeout: 3s
       retries: 10
 
-  # L7 Postgres Proxy (SQL-only read/write splitting & failover buffer)
+  # L7 Postgres Proxy (PgDog read/write splitting & automatic role detection)
   pgvisor-proxy:
-    image: ${PGVISOR_IMAGE:-dreamoutbox/pgvisor:latest}
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    image: ${PGDOG_IMAGE:-ghcr.io/pgdogdev/pgdog:v0.1.65}
     container_name: pgvisor-proxy
-    entrypoint: [ "pgvisor-proxy" ]
     restart: unless-stopped
     cpus: 1
     mem_limit: 1g
     ports:
       - "${PGVISOR_PORT:-5432}:5432"
     environment:
-      PGVISOR_PROXY_LISTEN: 0.0.0.0:5432
-      PGVISOR_LEADER_ADDR: pgvisor-node1:5432
-      PGVISOR_STANDBY_ADDRS: pgvisor-node2:5432,pgvisor-node3:5432
-      PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       RUST_LOG: ${RUST_LOG:-info}
-      PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}
-      PGVISOR_TLS_REQUIRED: ${PGVISOR_TLS_REQUIRED:-false}
-      PGVISOR_TLS_CERT_DIR: /var/lib/postgresql/tls
-      PGVISOR_TLS_CERT_FILE: ${PGVISOR_TLS_CERT_FILE:-}
-      PGVISOR_TLS_KEY_FILE: ${PGVISOR_TLS_KEY_FILE:-}
     volumes:
-      - proxy_tls_data:/var/lib/postgresql/tls
+      - ../pgdog/pgdog.toml:/pgdog/pgdog.toml:ro
+      - ../pgdog/users.toml:/pgdog/users.toml:ro
     depends_on:
       pgvisor-node1:
         condition: service_healthy

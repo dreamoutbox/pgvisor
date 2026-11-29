@@ -10,6 +10,12 @@ volumes:
   node3_data:
   node4_data:
 
+configs:
+  pgdog_config:
+    file: ../pgdog/pgdog.toml
+  pgdog_users:
+    file: ../pgdog/users.toml
+
 services:
   minio:
     image: rustfs/rustfs:latest
@@ -173,8 +179,7 @@ services:
       retries: 10
 
   pgvisor-proxy:
-    image: dreamoutbox/pgvisor:latest
-    entrypoint: [ "pgvisor-proxy" ]
+    image: ghcr.io/pgdogdev/pgdog:v0.1.65
     networks:
       - pgvisor-net
     ports:
@@ -182,11 +187,12 @@ services:
         published: 5432
         mode: ingress
     environment:
-      PGVISOR_PROXY_LISTEN: 0.0.0.0:5432
-      PGVISOR_LEADER_ADDR: pgvisor-node1:5432
-      PGVISOR_STANDBY_ADDRS: pgvisor-node2:5432,pgvisor-node3:5432
-      PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       RUST_LOG: info
+    configs:
+      - source: pgdog_config
+        target: /pgdog/pgdog.toml
+      - source: pgdog_users
+        target: /pgdog/users.toml
     deploy:
       replicas: 1
       restart_policy:

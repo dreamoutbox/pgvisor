@@ -57,12 +57,12 @@
   - [x] Update CLI tests (`crates/pgvisor-cli/tests/setup_command_test.rs`, `cli_args_test.rs`, `lifecycle_commands_test.rs`) and `tests/test-cli-setup.sh`.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast -p pgvisor-cli` and `./tests/test-cli-setup.sh` pass.
 
-### Phase 6: Migrate Docker Swarm stacks, examples, and documentation [STATUS: TODO]
+### Phase 6: Migrate Docker Swarm stacks, examples, and documentation [STATUS: DONE]
 - Goal: Bring Swarm deployments, examples, and documentation in sync with PgDog.
 - Tasks:
-  - [ ] Update `stacks/docker-stack.yml`, `stacks/docker-stack.add-node.yml`, and `tests/lib/swarm-helper.sh` to run `ghcr.io/pgdogdev/pgdog` with mounted/Swarm-config `pgdog.toml` and `users.toml`.
-  - [ ] Update `examples/docker-compose.yml`, `examples/docker-compose.add-node4.yml`, `examples/docker-compose.demo-app.yml`, and `examples/demo_app/` to use PgDog.
-  - [ ] Update documentation (`README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`, `AGENTS.md`, `docs/src/content/docs/*.mdx`, `knowledges/proxy-sidecar-communication.md`, `knowledges/tls-certificate-deployment-models.md`, `.agents/path-lookup/proxy.md`, and `TODO.md`).
+  - [x] Update `stacks/docker-stack.yml`, `stacks/docker-stack.add-node.yml`, and `tests/lib/swarm-helper.sh` to run `ghcr.io/pgdogdev/pgdog` with mounted/Swarm-config `pgdog.toml` and `users.toml`.
+  - [x] Update `examples/docker-compose.yml`, `examples/docker-compose.add-node4.yml`, `examples/docker-compose.demo-app.yml`, and `examples/demo_app/` to use PgDog.
+  - [x] Update documentation (`README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`, `AGENTS.md`, `docs/src/content/docs/*.mdx`, `knowledges/proxy-sidecar-communication.md`, `knowledges/tls-certificate-deployment-models.md`, `.agents/path-lookup/proxy.md`, and `TODO.md`).
 - Done when: Swarm tests (`tests/test-swarm-*.sh`) pass and `rg "pgvisor-proxy"` shows no unintended stale binary/crate references outside `trash/` and historical plans/postmortems.
 
 ---

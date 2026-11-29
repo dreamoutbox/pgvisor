@@ -30,10 +30,9 @@ This document covers local development, testing, crate architecture, technology 
 | Crate | Role |
 |---|---|
 | `crates/pgvisor-core` | Shared types, API DTOs, SQL security guard, audit log, PostgreSQL wire protocol codec, pure-Rust OpenRaft storage engine, OpenDAL backup manager |
-| `crates/pgvisor-proxy` | SQL-only L7 transaction connection pooler, read/write splitter, failover buffering, `restore_epoch` pool draining |
 | `crates/pgvisor-sidecar` | Container PID 1 supervisor, internal `/control/*` (`8080`), authenticated `/api/*` (`8081`), `pg_stat_database` metrics sampler, backup CRON worker |
 | `crates/pgvisor-dashboard` | Standalone Axum + Askama web UI (`8080`) connecting directly to `pgvisor-sidecar` `/api/*` via `PGVISOR_SIDECAR_URLS` |
-| `crates/pgvisor-cli` | Native Rust `pgvisor` CLI binary for server-first `setup` (random secrets, standalone compose) and Docker Compose lifecycle (`up`, `down`, `restart`, `status`, `logs`, `clean`) |
+| `crates/pgvisor-cli` | Native Rust `pgvisor` CLI binary for server-first `setup` (random secrets, standalone compose, PgDog configs) and Docker Compose lifecycle (`up`, `down`, `restart`, `status`, `logs`, `clean`) |
 
 ---
 
@@ -67,15 +66,15 @@ Cluster configuration is managed via environment variables (see `docker-compose.
 | `PGDATA` | PostgreSQL data directory | `/var/lib/postgresql/data` |
 | `RUST_LOG` | Logging verbosity (`error`, `warn`, `info`, `debug`) | `info` |
 
-### L7 SQL Proxy (`pgvisor-proxy`)
+### L7 SQL Proxy (`pgvisor-proxy` via PgDog)
 
-| Variable | Description | Default |
+The `pgvisor-proxy` service runs upstream `ghcr.io/pgdogdev/pgdog` configured via `pgdog/pgdog.toml` (or `pgdog/pgdog.tls.toml` for TLS) and `pgdog/users.toml`:
+
+| Config / Variable | Description | Default |
 |---|---|---|
-| `PGVISOR_PROXY_LISTEN` | Postgres SQL proxy listen address | `0.0.0.0:5432` |
-| `PGVISOR_LEADER_ADDR` | Initial leader PostgreSQL address | `pgvisor-node1:5432` |
-| `PGVISOR_STANDBY_ADDRS` | Comma-separated standby PostgreSQL addresses | Empty |
-| `PGVISOR_CONTROL_PORT` | Sidecar control port polled for topology and `restore_epoch` | `8080` |
-| `PGVISOR_CLUSTER_SECRET` | Shared HMAC secret matching sidecar `/control/*` auth | None |
+| `pgdog/pgdog.toml` | Listen port (`5432`), `read_write_split = "exclude_primary"`, `passthrough_auth = "enabled_plain"`, LSN checks, and `role = "auto"` nodes | Mounted at `/pgdog/pgdog.toml` |
+| `pgdog/users.toml` | Default `postgres` user password and `all_databases = true` mapping | Mounted at `/pgdog/users.toml` |
+| `PGDOG_IMAGE` | PgDog container image tag override | `ghcr.io/pgdogdev/pgdog:v0.1.65` |
 
 ### Standalone Web Dashboard (`pgvisor-dashboard`)
 
@@ -124,7 +123,6 @@ cargo nextest run --test-threads 1 --fail-fast
 
 # Run specific binary locally
 cargo run -p pgvisor-sidecar
-cargo run -p pgvisor-proxy
 PGVISOR_SIDECAR_URLS=http://127.0.0.1:8081 cargo run -p pgvisor-dashboard
 ```
 
@@ -185,10 +183,10 @@ For debugging, bug reproduction, and inspecting backup metadata:
 pgvisor/
 ├── crates/
 │   ├── pgvisor-core/       # Shared types, protocol codec, Raft storage, backup
-│   ├── pgvisor-proxy/      # SQL-only L7 wire protocol proxy & connection pooler
 │   ├── pgvisor-sidecar/    # PID 1 supervisor, /control (:8080), /api (:8081), backup worker
 │   ├── pgvisor-dashboard/  # Standalone Axum + Askama web UI & SidecarClient
 │   └── pgvisor-cli/        # Native Rust CLI for server setup and cluster lifecycle
+├── pgdog/                  # PgDog proxy configs (pgdog.toml, pgdog.tls.toml, users.toml)
 ├── examples/               # User / consumer deployment configuration
 │   ├── docker-compose.yml  # 3 nodes HA cluster compose template
 │   ├── .env.example        # Environment variable template for user deployment

@@ -3,7 +3,7 @@
 ## Project Overview
 
 **PgVisor** is a lightweight, simplified PostgreSQL High Availability (HA) cluster supervisor and proxy built in Rust. It eliminates the complexity of traditional PostgreSQL cluster setups for developers through:
-- **L7 Connection Proxy (`pgvisor-proxy`)**: Dedicated SQL-only PostgreSQL wire protocol proxy (`:5432`) supporting transaction-level connection pooling and read/write splitting (writes to leader, reads to standby replicas) with failover connection buffering and `restore_epoch` pool draining.
+- **L7 Connection Proxy (`pgvisor-proxy` via PgDog)**: Upstream `ghcr.io/pgdogdev/pgdog` (`:5432`) configured with `pgdog/pgdog.toml` and `pgdog/users.toml` for transaction-level connection pooling, L7 read/write splitting (`read_write_split = "exclude_primary"`), automatic primary/replica role detection (`role = "auto"` + LSN checks), and passthrough auth (`passthrough_auth = "enabled_plain"`).
 - **Sidecar Supervisor & Cluster API (`pgvisor-sidecar`)**: Container PID 1 process managing the local PostgreSQL instance (`initdb`, configuration generation, process supervision, healthchecks, split-brain fencing via `pg_ctl stop -m immediate`, and promotion via `pg_ctl promote`), exposing the internal peer/proxy control server on `PGVISOR_CONTROL_PORT` (`8080`) and the authenticated client-facing REST API (`/api/*`) on `PGVISOR_API_PORT` (`8081`).
 - **Distributed Consensus**: OpenRaft-based HA election and membership using a custom pure-Rust append-only storage engine.
 - **Continuous Backups**: Physical basebackup snapshots, automated cron scheduling (`BackupScheduler`), and continuous WAL archiving (`archive_command`) to S3/SeaweedFS/MinIO/cloud storage via OpenDAL, supporting Point-In-Time-Recovery (PITR).
@@ -20,9 +20,10 @@ pgvisor/
 │   └── tickets/                     # Open and closed decision tickets
 ├── crates/
 │   ├── pgvisor-core/                # Shared types, Raft state machine, API DTOs, SQL guard, backup manager
-│   ├── pgvisor-proxy/               # SQL-only L7 Postgres wire protocol proxy & connection pooler
 │   ├── pgvisor-sidecar/             # PID 1 Postgres supervisor, internal /control (:8080) & client /api (:8081), backups
-│   └── pgvisor-dashboard/           # Standalone Axum + Askama web UI and sidecar API client
+│   ├── pgvisor-dashboard/           # Standalone Axum + Askama web UI and sidecar API client
+│   └── pgvisor-cli/                 # Native Rust CLI for server setup and lifecycle management
+├── pgdog/                           # PgDog proxy configuration (pgdog.toml, pgdog.tls.toml, users.toml)
 ├── docker-compose.yml               # Local MinIO dev setup & cluster compose
 ├── reset-docker-compose.sh          # Helper to wipe volumes and restart compose services
 ├── THIS-PROJECT-GOAL.md             # High-level product requirements

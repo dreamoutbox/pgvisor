@@ -65,6 +65,8 @@ ensure_swarm_image_cache() {
     current_node_id=$(docker image inspect -f '{{.Id}}' dreamoutbox/pgvisor:latest 2>/dev/null || true)
     local current_minio_id
     current_minio_id=$(docker image inspect -f '{{.Id}}' rustfs/rustfs:latest 2>/dev/null || true)
+    local current_pgdog_id
+    current_pgdog_id=$(docker image inspect -f '{{.Id}}' ghcr.io/pgdogdev/pgdog:v0.1.65 2>/dev/null || true)
 
     if [ -z "${current_node_id}" ]; then
         echo "Building PgVisor image first..."
@@ -78,7 +80,13 @@ ensure_swarm_image_cache() {
         current_minio_id=$(docker image inspect -f '{{.Id}}' rustfs/rustfs:latest 2>/dev/null || true)
     fi
 
-    local current_combined="${current_node_id}_${current_minio_id}"
+    if [ -z "${current_pgdog_id}" ]; then
+        echo "Pulling ghcr.io/pgdogdev/pgdog:v0.1.65 image..."
+        docker pull ghcr.io/pgdogdev/pgdog:v0.1.65 >/dev/null 2>&1 || true
+        current_pgdog_id=$(docker image inspect -f '{{.Id}}' ghcr.io/pgdogdev/pgdog:v0.1.65 2>/dev/null || true)
+    fi
+
+    local current_combined="${current_node_id}_${current_minio_id}_${current_pgdog_id}"
 
     local cached_id=""
     if [ -f "${SWARM_IMAGE_CACHE_ID_FILE}" ]; then
@@ -89,7 +97,7 @@ ensure_swarm_image_cache() {
         echo "Exporting Docker images for DinD Swarm testing..."
         local tmp_tar="${SWARM_IMAGE_CACHE_TAR}.tmp.$$"
         rm -f "${tmp_tar}"
-        if docker save dreamoutbox/pgvisor:latest rustfs/rustfs:latest -o "${tmp_tar}"; then
+        if docker save dreamoutbox/pgvisor:latest rustfs/rustfs:latest ghcr.io/pgdogdev/pgdog:v0.1.65 -o "${tmp_tar}"; then
             mv -f "${tmp_tar}" "${SWARM_IMAGE_CACHE_TAR}"
             echo "${current_combined}" > "${SWARM_IMAGE_CACHE_ID_FILE}"
         else
@@ -353,14 +361,14 @@ swarm_run_proxy_sql() {
     local attempt
     for attempt in $(seq 1 "${max_attempts}"); do
         if command -v psql &> /dev/null; then
-            if output=$(PGPASSWORD="" PGCONNECT_TIMEOUT=5 timeout 15 psql -h "${host}" -p "${port}" -U postgres -d postgres -t -A -c "${query}" 2>&1); then
+            if output=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" PGCONNECT_TIMEOUT=5 timeout 15 psql -h "${host}" -p "${port}" -U postgres -d postgres -t -A -c "${query}" 2>&1); then
                 echo "${output}"
                 return 0
             fi
         else
             if output=$(docker exec -i "${SWARM_DIND_CONTAINER}" docker run --rm \
                 --network "${SWARM_STACK_NAME}_pgvisor-net" \
-                -e PGPASSWORD="" \
+                -e PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" \
                 dreamoutbox/pgvisor:latest \
                 psql -h pgvisor-proxy -p 5432 -U postgres -d postgres -t -A -c "${query}" 2>&1); then
                 echo "${output}"
