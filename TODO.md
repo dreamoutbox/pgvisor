@@ -271,11 +271,11 @@
 
 - [x] fix ./pgvisorctl.sh usages leftover. use pgvisor-cli instead
 
+- [ ] remove `crates/pgvisor-proxy` and use `https://github.com/pgdogdev/pgdog`. (new git branch `experimental/use-pgdog`)
+
 ---
 
 # Backlog
-
-- [ ] remove `crates/pgvisor-proxy` and use `https://github.com/pgdogdev/pgdog`.
 
 - [ ] test on multiple VPSs. use docker swarm.
 
