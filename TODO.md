@@ -265,6 +265,14 @@
 
 ---
 
+## 11/29/2026
+
+- [x] fix and improve WAL
+
+- [ ] fix ./pgvisorctl.sh usages leftover
+
+---
+
 # Backlog
 
 - [ ] remove `crates/pgvisor-proxy` and use `https://github.com/pgdogdev/pgdog`.
