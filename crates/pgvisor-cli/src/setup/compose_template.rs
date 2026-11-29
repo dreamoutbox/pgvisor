@@ -71,7 +71,7 @@ impl ComposeTemplate {
     environment:
       PGVISOR_S3_ENDPOINT: ${PGVISOR_S3_ENDPOINT:-http://rustfs:9000}
       PGVISOR_S3_BUCKET: ${PGVISOR_S3_BUCKET:-pgvisor-backups}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      PGVISOR_S3_REGION: ${PGVISOR_S3_REGION:-us-east-1}
       PGVISOR_S3_ACCESS_KEY: ${PGVISOR_S3_ACCESS_KEY}
       PGVISOR_S3_SECRET_KEY: ${PGVISOR_S3_SECRET_KEY}
     entrypoint: ["/scripts/init-s3-bucket.sh"]
@@ -106,7 +106,7 @@ impl ComposeTemplate {
         );
         let _ = writeln!(s, "      PGVISOR_S3_ENDPOINT: ${{PGVISOR_S3_ENDPOINT}}");
         let _ = writeln!(s, "      PGVISOR_S3_BUCKET: ${{PGVISOR_S3_BUCKET:-pgvisor-backups}}");
-        let _ = writeln!(s, "      S3_REGION: ${{S3_REGION:-us-east-1}}");
+        let _ = writeln!(s, "      PGVISOR_S3_REGION: ${{PGVISOR_S3_REGION:-us-east-1}}");
         let _ = writeln!(s, "      PGVISOR_S3_ACCESS_KEY: ${{PGVISOR_S3_ACCESS_KEY}}");
         let _ = writeln!(s, "      PGVISOR_S3_SECRET_KEY: ${{PGVISOR_S3_SECRET_KEY}}");
         let _ = writeln!(s, "      PGVISOR_CLUSTER_SECRET: ${{PGVISOR_CLUSTER_SECRET}}");

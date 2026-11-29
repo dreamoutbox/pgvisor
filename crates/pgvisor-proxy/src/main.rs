@@ -194,7 +194,9 @@ async fn main() -> Result<()> {
             let mut discovered_leader_restore_epoch: Option<u64> = None;
 
             // Query active leader's pg_stat_replication to discover dynamic replicas
-            if let Some(rows) = query_replication_peers(&pool_for_monitor, &discovery_failover).await {
+            if let Some(rows) =
+                query_replication_peers(&pool_for_monitor, &discovery_failover).await
+            {
                 for row in rows {
                     if row.len() >= 2 {
                         let client_addr = &row[0];

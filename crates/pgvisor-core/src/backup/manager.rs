@@ -43,11 +43,17 @@ pub enum BackupType {
     Full,
 }
 
+fn default_s3_region() -> String {
+    "us-east-1".to_string()
+}
+
 /// Backup scheduling configuration: default hourly incremental, full after midnight to MinIO.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BackupScheduleConfig {
     pub minio_endpoint: String,
     pub minio_bucket: String,
+    #[serde(default = "default_s3_region")]
+    pub region: String,
     pub access_key: String,
     pub secret_key: String,
     /// Default incremental backup interval in seconds (default: 3600 = 1 hour).
@@ -71,6 +77,7 @@ impl Default for BackupScheduleConfig {
         Self {
             minio_endpoint: "http://127.0.0.1:9000".into(),
             minio_bucket: "pgvisor-backups".into(),
+            region: default_s3_region(),
             access_key: "minioadmin".into(),
             secret_key: "minioadmin".into(),
             incremental_interval_secs: 3600, // hourly
@@ -94,6 +101,12 @@ impl BackupScheduleConfig {
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_BUCKET") {
             cfg.minio_bucket = v;
+        }
+        if let Ok(v) = std::env::var("PGVISOR_S3_REGION") {
+            let trimmed = v.trim();
+            if !trimmed.is_empty() {
+                cfg.region = trimmed.to_string();
+            }
         }
         if let Ok(v) = std::env::var("PGVISOR_S3_ACCESS_KEY") {
             cfg.access_key = v;
@@ -153,7 +166,7 @@ impl BackupScheduleConfig {
             .bucket(&self.minio_bucket)
             .access_key_id(&self.access_key)
             .secret_access_key(&self.secret_key)
-            .region("us-east-1");
+            .region(&self.region);
 
         let op = Operator::new(builder)?.finish();
         Ok(op)
@@ -783,6 +796,7 @@ mod tests {
         let config = BackupScheduleConfig::default();
         assert_eq!(config.minio_endpoint, "http://127.0.0.1:9000");
         assert_eq!(config.minio_bucket, "pgvisor-backups");
+        assert_eq!(config.region, "us-east-1");
         assert_eq!(config.incremental_interval_secs, 3600); // 1 hour
         assert_eq!(config.full_backup_hour_utc, 1); // 01:00 UTC (after midnight)
         assert_eq!(config.keep_count, Some(10));
@@ -799,6 +813,7 @@ mod tests {
     fn test_backup_schedule_from_env() {
         std::env::set_var("PGVISOR_S3_ENDPOINT", "http://s3.internal:9000");
         std::env::set_var("PGVISOR_S3_BUCKET", "custom-bucket");
+        std::env::set_var("PGVISOR_S3_REGION", "ap-southeast-1");
         std::env::set_var("PGVISOR_S3_ACCESS_KEY", "key-id");
         std::env::set_var("PGVISOR_S3_SECRET_KEY", "secret-val");
         std::env::set_var("PGVISOR_BACKUP_KEEP_COUNT", "15");
@@ -810,6 +825,7 @@ mod tests {
         let config = BackupScheduleConfig::from_env();
         assert_eq!(config.minio_endpoint, "http://s3.internal:9000");
         assert_eq!(config.minio_bucket, "custom-bucket");
+        assert_eq!(config.region, "ap-southeast-1");
         assert_eq!(config.access_key, "key-id");
         assert_eq!(config.secret_key, "secret-val");
         assert_eq!(config.keep_count, Some(15));
@@ -820,6 +836,7 @@ mod tests {
 
         std::env::remove_var("PGVISOR_S3_ENDPOINT");
         std::env::remove_var("PGVISOR_S3_BUCKET");
+        std::env::remove_var("PGVISOR_S3_REGION");
         std::env::remove_var("PGVISOR_S3_ACCESS_KEY");
         std::env::remove_var("PGVISOR_S3_SECRET_KEY");
         std::env::remove_var("PGVISOR_BACKUP_KEEP_COUNT");

@@ -15,7 +15,7 @@ PGVISOR_S3_ENDPOINT="${PGVISOR_S3_ENDPOINT:-http://127.0.0.1:9000}"
 PGVISOR_S3_BUCKET="${PGVISOR_S3_BUCKET:-pgvisor-backups}"
 PGVISOR_S3_ACCESS_KEY="${PGVISOR_S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-minioadmin}}"
 PGVISOR_S3_SECRET_KEY="${PGVISOR_S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-minioadmin}}"
-S3_REGION="${S3_REGION:-us-east-1}"
+PGVISOR_S3_REGION="${PGVISOR_S3_REGION:-us-east-1}"
 
 EMPTY_PAYLOAD_SHA256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
@@ -32,7 +32,7 @@ s3_ensure_bucket_exists() {
 
     # Check if bucket exists
     if curl -s -f -I \
-        --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+        --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
         --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
         -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
         "${target_url}" > /dev/null 2>&1; then
@@ -41,13 +41,13 @@ s3_ensure_bucket_exists() {
 
     # Create bucket
     if ! curl -s -f -X PUT \
-        --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+        --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
         --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
         -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
         "${target_url}" > /dev/null 2>&1; then
         # Retry with HEAD in case created concurrently
         curl -s -f -I \
-            --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+            --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
             --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
             -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
             "${target_url}" > /dev/null 2>&1
@@ -81,7 +81,7 @@ s3_list_all_keys() {
 
         local xml_resp
         xml_resp=$(curl -s -f \
-            --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+            --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
             --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
             -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
             "${PGVISOR_S3_ENDPOINT}/${target_bucket}?${query}") || break
@@ -117,7 +117,7 @@ s3_download_object() {
 
     mkdir -p "$(dirname "${local_path}")"
     curl -s -f \
-        --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+        --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
         --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
         -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
         "${PGVISOR_S3_ENDPOINT}/${target_bucket}/${key}" \
@@ -147,7 +147,7 @@ s3_upload_object() {
     payload_sha=$(sha256sum "${local_path}" | awk '{print $1}')
 
     curl -s -f -X PUT \
-        --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+        --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
         --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
         -H "x-amz-content-sha256: ${payload_sha}" \
         --data-binary "@${local_path}" \
@@ -167,7 +167,7 @@ s3_delete_object() {
     local target_bucket="${2:-${PGVISOR_S3_BUCKET}}"
 
     curl -s -f -X DELETE \
-        --aws-sigv4 "aws:amz:${S3_REGION}:s3" \
+        --aws-sigv4 "aws:amz:${PGVISOR_S3_REGION}:s3" \
         --user "${PGVISOR_S3_ACCESS_KEY}:${PGVISOR_S3_SECRET_KEY}" \
         -H "x-amz-content-sha256: ${EMPTY_PAYLOAD_SHA256}" \
         "${PGVISOR_S3_ENDPOINT}/${target_bucket}/${key}" > /dev/null

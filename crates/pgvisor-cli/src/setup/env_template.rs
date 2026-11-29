@@ -15,7 +15,7 @@ ENDPOINT="${PGVISOR_S3_ENDPOINT:-http://rustfs:9000}"
 BUCKET="${PGVISOR_S3_BUCKET:-pgvisor-backups}"
 ACCESS_KEY="${PGVISOR_S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-}}"
 SECRET_KEY="${PGVISOR_S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-}}"
-REGION="${S3_REGION:-us-east-1}"
+REGION="${PGVISOR_S3_REGION:-us-east-1}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-30}"
 
 EMPTY_PAYLOAD_SHA256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -84,7 +84,7 @@ impl EnvTemplate {
         let _ = writeln!(out, "PGVISOR_TLS_REQUIRED={tls_flag}");
         let _ = writeln!(out, "PGVISOR_S3_ENDPOINT={}", options.s3_endpoint);
         let _ = writeln!(out, "PGVISOR_S3_BUCKET={}", options.s3_bucket);
-        let _ = writeln!(out, "S3_REGION={}", options.s3_region);
+        let _ = writeln!(out, "PGVISOR_S3_REGION={}", options.s3_region);
         let _ = writeln!(out, "PGVISOR_S3_ACCESS_KEY={s3_access}");
         let _ = writeln!(out, "PGVISOR_S3_SECRET_KEY={s3_secret}");
         if options.s3_mode == S3Mode::Bundled {

@@ -61,7 +61,7 @@ services:
       PGVISOR_S3_BUCKET: ${PGVISOR_S3_BUCKET:-pgvisor-backups}
       PGVISOR_S3_ACCESS_KEY: ${PGVISOR_S3_ACCESS_KEY:-minioadmin}
       PGVISOR_S3_SECRET_KEY: ${PGVISOR_S3_SECRET_KEY:-minioadmin}
-      S3_REGION: ${S3_REGION:-us-east-1}
+      PGVISOR_S3_REGION: ${PGVISOR_S3_REGION:-us-east-1}
     entrypoint: [ "/scripts/init-s3-bucket.sh" ]
 
   # Node 1: Initial Raft Leader and PostgreSQL Primary

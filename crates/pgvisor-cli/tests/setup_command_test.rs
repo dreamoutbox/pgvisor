@@ -90,6 +90,7 @@ fn bundled_setup_generates_rustfs_compose_random_secrets_and_permissions() {
     assert!(env.contains("PGVISOR_CLUSTER_ID=test-cluster"));
     assert!(env.contains("PGVISOR_DASHBOARD_BIND=127.0.0.1"));
     assert!(env.contains("PGVISOR_S3_ENDPOINT=http://rustfs:9000"));
+    assert!(env.contains("PGVISOR_S3_REGION=us-east-1"));
     assert!(!env.contains("POSTGRES_PASSWORD=postgres\n"));
 
     let env_mode = std::fs::metadata(dir.path().join(".env"))
