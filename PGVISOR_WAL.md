@@ -36,7 +36,7 @@ archive_command = '<sidecar_bin> archive %p %f'
 When PostgreSQL completes a WAL segment (or switches WAL via `pg_switch_wal()`), its archiver process executes `<sidecar_bin> archive %p %f`:
 
 1. **CLI dispatch (`crates/pgvisor-sidecar/src/main.rs`):** Before initializing the HTTP servers or supervisor, `main()` checks `args[1]` for `"archive"` / `"archive-wal"` and calls `wal::run_archive_wal(&args[2], &args[3])`.
-2. **S3 operator setup (`crates/pgvisor-sidecar/src/wal.rs`):** `run_archive_wal` reads `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and `PGVISOR_CLUSTER_ID` from the process environment (falling back to MinIO dev defaults) and calls `BackupScheduleConfig::build_operator()`.
+2. **S3 operator setup (`crates/pgvisor-sidecar/src/wal.rs`):** `run_archive_wal` calls `sidecar_backup_config_from_env()` (which delegates to `BackupScheduleConfig::from_env()` reading `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, `PGVISOR_S3_SECRET_KEY`, and `PGVISOR_CLUSTER_ID`, defaulting the endpoint to `http://minio:9000` in-cluster) and calls `build_operator()`.
 3. **OpenDAL upload (`crates/pgvisor-core/src/backup/manager.rs`):** `BackupManager::archive_wal(source_path, file_name)` opens the local WAL file (`%p`), reads it into a `Vec<u8>`, and writes it to OpenDAL at:
    ```text
    clusters/<cluster_id>/wal/<file_name>
@@ -169,19 +169,17 @@ In `crates/pgvisor-sidecar/src/api/backup/orchestrator.rs::restore_backup_locked
 
 ---
 
-## 4. Code Review Findings & Caveats
+## 4. Code Review Findings & Resolution Status
 
-1. **`RecoveryTarget::Latest` does not create `recovery.signal`:**
-   - In `crates/pgvisor-sidecar/src/supervisor.rs::generate_staging_config`, `RecoveryTarget::Latest` sets only `recovery_target_action = Some("promote")` (leaving `recovery_target_time` and `recovery_target_xid` as `None`).
-   - In `crates/pgvisor-sidecar/src/config.rs::write_configs` (line 147), `recovery.signal` is created only `if config.recovery_target_time.is_some() || config.recovery_target_xid.is_some()`.
-   - As a result, a restore with `RecoveryTarget::Latest` will not create `recovery.signal` and PostgreSQL will start from the basebackup without entering archive recovery to replay subsequent WAL segments.
-2. **Inconsistent S3 env var lookup in `wal.rs` vs `BackupScheduleConfig::from_env()`:**
-   - `BackupScheduleConfig::from_env()` (`crates/pgvisor-core/src/backup/manager.rs`) checks both `S3_*` and `PGVISOR_S3_*` variables.
-   - `run_archive_wal` and `run_restore_wal` (`crates/pgvisor-sidecar/src/wal.rs`) only read `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, and `S3_SECRET_KEY`. If a deployment configures only `PGVISOR_S3_*`, basebackups would succeed while `archive_command` and `restore_command` would fall back to `http://minio:9000` / `minioadmin`.
-   - `BackupScheduleConfig::build_operator()` also hardcodes `.region("us-east-1")`.
-3. **15-second shadow recovery timeout:**
-   - `restore_from_snapshot` calls `wait_shadow_ready(..., 30)` with a 500 ms poll interval (15 seconds total). Replaying a large number of archived WAL segments from remote S3 storage could exceed 15 seconds and trigger a rollback even when recovery is making healthy progress.
-4. **No automatic `pg_switch_wal()` before restore:**
-   - PostgreSQL only runs `archive_command` when a 16 MB WAL segment fills or `pg_switch_wal()` is executed. Recent transactions in the active, unswitched WAL segment are not yet in S3 unless `pg_switch_wal()` is called beforehand (or `archive_timeout` is configured, which `ConfigGenerator` does not currently set).
-5. **Lexicographical WAL pruning across timelines:**
-   - `BackupManager::prune_retention` (`crates/pgvisor-core/src/backup/manager.rs`, line 469) deletes any object under `clusters/<cluster_id>/wal/` where `wal_file < oldest_retained.start_wal.as_str()`. Because the first 8 hex characters of a WAL filename encode the timeline ID (e.g., `00000001...` vs `00000002...`), after a timeline increment this string comparison will also match and delete older timeline `.history` files or WAL segments needed by snapshots on earlier timelines if `oldest_retained` is on a higher timeline.
+1. **`RecoveryTarget::Latest` archive recovery (`recovery.signal`) — Resolved:**
+   - Added `enable_recovery: bool` to `PostgresConfig` (`crates/pgvisor-sidecar/src/config.rs`) and set it in `generate_staging_config` for all `RecoveryTarget` variants so `RecoveryTarget::Latest` creates `recovery.signal` and sets `recovery_target_timeline = 'latest'`.
+2. **S3 env var consistency — Resolved:**
+   - Standardized all crates, compose/stack files, and scripts on `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, and `PGVISOR_S3_SECRET_KEY`, and unified `crates/pgvisor-sidecar/src/wal.rs` onto `sidecar_backup_config_from_env()` / `BackupScheduleConfig::from_env()`.
+   - Note: `BackupScheduleConfig::build_operator()` still uses `.region("us-east-1")`.
+3. **Shadow recovery timeout & `archive_timeout` — Resolved:**
+   - `wait_shadow_ready` now uses `PGVISOR_RESTORE_TIMEOUT_SECS` (default `300` seconds, minimum `15` seconds) instead of a hardcoded 15-second limit.
+   - `ConfigGenerator` now writes `archive_timeout` when `PGVISOR_ARCHIVE_TIMEOUT_SECS` is set (default `60` seconds; `0` disables).
+4. **Pre-restore WAL flush — Resolved:**
+   - `restore_backup_locked` (`crates/pgvisor-sidecar/src/api/backup/orchestrator.rs`) runs a best-effort `SELECT pg_walfile_name(pg_switch_wal())` and polls `pg_stat_archiver.last_archived_wal` (up to 10s) before targeted PITR restores.
+5. **Timeline-safe WAL retention pruning — Resolved:**
+   - Added `WalSegmentName` (`crates/pgvisor-core/src/backup/wal_segment_name.rs`) so `BackupManager::prune_retention` preserves non-WAL files (`.history`, `.backup`, `.partial`) and compares parsed `(timeline, log_id, seg_id)` safely across timeline boundaries.

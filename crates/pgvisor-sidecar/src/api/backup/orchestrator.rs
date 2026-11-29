@@ -7,6 +7,7 @@ use pgvisor_core::audit::AuditEventKind;
 use pgvisor_core::backup::{
     create_simulated_basebackup, generate_snapshot_id, inspect_and_prepare_import_archive,
     process_basebackup_archive, BackupManager, BackupType, BasebackupMeta, RecoveryTarget,
+    WalSegmentName,
 };
 use tempfile::{tempdir, NamedTempFile};
 use tokio::fs;
@@ -22,6 +23,8 @@ use crate::control::{
 
 const MAX_RESYNC_ATTEMPTS: u32 = 5;
 const FALLBACK_XID: &str = "1000";
+const WAL_ARCHIVE_FLUSH_POLL_ATTEMPTS: u32 = 20;
+const WAL_ARCHIVE_FLUSH_POLL_INTERVAL_MS: u64 = 500;
 
 fn require_backup_manager(state: &ApiState) -> Result<&Arc<BackupManager>, ApiError> {
     state.sidecar.backup_manager.as_ref().ok_or_else(|| {
@@ -472,6 +475,82 @@ pub async fn restore_backup(
     res
 }
 
+/// Best-effort flushes the leader's active WAL segment into S3 before a targeted PITR restore.
+///
+/// Switches the active WAL file with `pg_switch_wal()` and polls `pg_stat_archiver` for up to
+/// 10 seconds until the switched segment is archived. Failures are logged and ignored so
+/// disaster recovery of an unhealthy leader is never blocked.
+async fn flush_leader_wal_to_archive(state: &ApiState) {
+    let switched_name = match state
+        .sql_runner
+        .execute_as_user(
+            &state.pg_superuser,
+            None,
+            "SELECT pg_walfile_name(pg_switch_wal())",
+            1,
+        )
+        .await
+    {
+        Ok(res) => res
+            .rows
+            .first()
+            .and_then(|r| r.first())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty()),
+        Err(err) => {
+            warn!(?err, "Best-effort pg_switch_wal() before PITR restore failed; continuing");
+            return;
+        }
+    };
+
+    let Some(switched_raw) = switched_name else {
+        return;
+    };
+    let Some(switched_seg) = WalSegmentName::parse(&switched_raw) else {
+        debug!(wal = %switched_raw, "pg_switch_wal() did not return a WAL segment name; skipping archive poll");
+        return;
+    };
+
+    info!(wal = %switched_raw, "Switched leader WAL prior to PITR restore; waiting for archive flush");
+    for _ in 0..WAL_ARCHIVE_FLUSH_POLL_ATTEMPTS {
+        if let Ok(res) = state
+            .sql_runner
+            .execute_as_user(
+                &state.pg_superuser,
+                None,
+                "SELECT last_archived_wal FROM pg_stat_archiver",
+                1,
+            )
+            .await
+        {
+            if let Some(archived_raw) = res.rows.first().and_then(|r| r.first()) {
+                if let Some(archived_seg) = WalSegmentName::parse(archived_raw) {
+                    if archived_seg.timeline > switched_seg.timeline
+                        || (archived_seg.timeline == switched_seg.timeline
+                            && archived_seg.lsn_position() >= switched_seg.lsn_position())
+                    {
+                        info!(
+                            switched_wal = %switched_raw,
+                            last_archived_wal = %archived_raw.trim(),
+                            "Leader WAL segment archived to S3 prior to PITR restore"
+                        );
+                        return;
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(
+            WAL_ARCHIVE_FLUSH_POLL_INTERVAL_MS,
+        ))
+        .await;
+    }
+
+    warn!(
+        wal = %switched_raw,
+        "Timed out waiting for switched WAL segment to appear in pg_stat_archiver; proceeding with restore"
+    );
+}
+
 async fn restore_backup_locked(
     state: &ApiState,
     bm: &Arc<BackupManager>,
@@ -482,6 +561,7 @@ async fn restore_backup_locked(
     if let Some(ref t) = target {
         let list = bm.list_basebackups().await.unwrap_or_default();
         validate_restore_target(snapshot_id, t, &list)?;
+        flush_leader_wal_to_archive(state).await;
     }
 
     let probes = probe_all_peers(state).await;

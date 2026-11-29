@@ -67,16 +67,16 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 5: Best-effort `pg_switch_wal()` & archive flush before PITR restore [STATUS: TODO]
+### Phase 5: Best-effort `pg_switch_wal()` & archive flush before PITR restore [STATUS: DONE]
 - Goal: Flush the active WAL segment to S3 before starting targeted PITR recovery so recent transactions are available in object storage.
 - Tasks:
-  - [ ] Add a best-effort helper `flush_leader_wal_to_archive(state: &ApiState)` in `crates/pgvisor-sidecar/src/api/backup/orchestrator.rs` that:
+  - [x] Add a best-effort helper `flush_leader_wal_to_archive(state: &ApiState)` in `crates/pgvisor-sidecar/src/api/backup/orchestrator.rs` that:
     - Executes `SELECT pg_walfile_name(pg_switch_wal())` on the leader via `state.sql_runner`.
     - Polls `SELECT last_archived_wal FROM pg_stat_archiver` every 500 ms (up to 10 seconds) until `last_archived_wal` reaches or passes the switched segment name (using `WalSegmentName` comparison).
     - Logs a warning and returns without failing if the leader is unreachable, in recovery, or archiver polling times out (so disaster recovery of an unhealthy leader still proceeds).
-  - [ ] Call `flush_leader_wal_to_archive(state).await` in `restore_backup_locked` when `target.is_some()`, before pausing standbys / launching shadow recovery.
-  - [ ] Update `PGVISOR_WAL.md` and `.agents/path-lookup/backup.md` to document the new `WalSegmentName` module, `PGVISOR_S3_*` env vars, `PGVISOR_RESTORE_TIMEOUT_SECS`, `PGVISOR_ARCHIVE_TIMEOUT_SECS`, and pre-restore WAL switch.
-  - [ ] Run full test suite (`cargo nextest run --test-threads 1 --fail-fast`) and verify PITR integration tests (`./tests/test-incremental-pitr.sh`, `./tests/test-timeline-divergence.sh`) if Docker is available.
+  - [x] Call `flush_leader_wal_to_archive(state).await` in `restore_backup_locked` when `target.is_some()`, before pausing standbys / launching shadow recovery.
+  - [x] Update `PGVISOR_WAL.md` and `.agents/path-lookup/backup.md` to document the new `WalSegmentName` module, `PGVISOR_S3_*` env vars, `PGVISOR_RESTORE_TIMEOUT_SECS`, `PGVISOR_ARCHIVE_TIMEOUT_SECS`, and pre-restore WAL switch.
+  - [x] Run full test suite (`cargo nextest run --test-threads 1 --fail-fast`) and verify PITR integration tests (`./tests/test-incremental-pitr.sh`, `./tests/test-timeline-divergence.sh`) if Docker is available.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast` passes across the workspace and `PGVISOR_WAL.md` reflects the updated behavior.
 
 ---
