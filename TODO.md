@@ -269,7 +269,7 @@
 
 - [x] fix and improve WAL
 
-- [ ] fix ./pgvisorctl.sh usages leftover
+- [x] fix ./pgvisorctl.sh usages leftover. use pgvisor-cli instead
 
 ---
 

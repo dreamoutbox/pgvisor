@@ -52,11 +52,10 @@ examples/demo_app/
 
 ### Prerequisites
 
-Start the PgVisor HA cluster first (e.g. from the `examples` directory):
+Start the PgVisor HA cluster first from the repository root:
 
 ```bash
-cd examples
-./pgvisorctl.sh up
+pgvisor -C examples up
 ```
 
 This starts the PgVisor 3-node cluster and exposes the proxy at `127.0.0.1:5432` and web dashboard at `http://127.0.0.1:8080`.

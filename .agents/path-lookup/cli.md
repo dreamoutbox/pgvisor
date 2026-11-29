@@ -13,3 +13,4 @@
 - `tests/test-cli-setup.sh` = End-to-end Docker Compose lifecycle test for `pgvisor setup` -> `up` -> `clean`
 - `dev-build-cli.sh` = Dev helper script to compile the `pgvisor` CLI binary (`--release` optional)
 - `dev-run-cli.sh` = Dev wrapper script running `target/<profile>/pgvisor`, invoking `dev-build-cli.sh` if missing
+- `demo-launcher-entrypoint.sh` = Droplet demo launcher installing and invoking pgvisor CLI

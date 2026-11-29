@@ -138,7 +138,7 @@ To start or reset the developer test cluster (wiping test volumes and rebuilding
 ./reset-docker-compose.sh
 ```
 
-> **Note**: `./dev-reset-docker-compose.sh` is an internal developer and CI tool that wipes all persistent test volumes and forces a container image rebuild. For general usage preserving database data, use `./pgvisorctl.sh`.
+> **Note**: `./dev-reset-docker-compose.sh` is an internal developer and CI tool that wipes all persistent test volumes and forces a container image rebuild. For general usage preserving database data, use the native `pgvisor` CLI (or `./dev-run-cli.sh` from a source checkout).
 
 Run the full integration test suite:
 
@@ -187,11 +187,11 @@ pgvisor/
 │   ├── pgvisor-core/       # Shared types, protocol codec, Raft storage, backup
 │   ├── pgvisor-proxy/      # SQL-only L7 wire protocol proxy & connection pooler
 │   ├── pgvisor-sidecar/    # PID 1 supervisor, /control (:8080), /api (:8081), backup worker
-│   └── pgvisor-dashboard/  # Standalone Axum + Askama web UI & SidecarClient
+│   ├── pgvisor-dashboard/  # Standalone Axum + Askama web UI & SidecarClient
+│   └── pgvisor-cli/        # Native Rust CLI for server setup and cluster lifecycle
 ├── examples/               # User / consumer deployment configuration
 │   ├── docker-compose.yml  # 3 nodes HA cluster compose template
 │   ├── .env.example        # Environment variable template for user deployment
-│   ├── pgvisorctl.sh       # Consumer cluster bootstrap & management script
 │   └── scripts/            # S3 bucket initializer
 ├── tests/                  # Integration test scripts
 ├── scripts/                # Developer and CI helper scripts

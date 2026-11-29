@@ -62,7 +62,7 @@ Download the pre-built `pgvisor` binary from [GitHub Releases](https://github.co
 
 ```bash
 # Linux x86_64 (static musl) — or aarch64-unknown-linux-musl / aarch64-apple-darwin / x86_64-apple-darwin
-VERSION="0.4.0"
+VERSION="1.0.0"
 TARGET="x86_64-unknown-linux-musl"
 curl -fsSLO "https://github.com/dreamoutbox/pgvisor/releases/download/v${VERSION}/pgvisor-${VERSION}-${TARGET}.tar.gz"
 curl -fsSLO "https://github.com/dreamoutbox/pgvisor/releases/download/v${VERSION}/SHA256SUMS"
@@ -79,28 +79,11 @@ pgvisor -C /opt/pgvisor up
 
 By default, `pgvisor setup` binds `pgvisor-dashboard` to `127.0.0.1:8080` for server safety. Access it securely via SSH tunnel (`ssh -L 8080:127.0.0.1:8080 <user>@<server>`), or pass `--dashboard-bind 0.0.0.0`.
 
-### Quick Start (From Repo Examples)
-
-To bootstrap from a local repository clone:
-
-```bash
-cd examples/
-./pgvisorctl.sh
-```
-
-
-The bootstrap script will:
-1. Initialize environment configuration from `examples/.env.example` into `examples/.env`.
-2. Launch MinIO/RustFS object storage and auto-create the `pgvisor-backups` bucket.
-3. Start `pgvisor-node1` (Leader), `pgvisor-node2` (Standby Replica), and `pgvisor-node3` (Standby Replica).
-4. Start `pgvisor-proxy` (SQL-only) on port `5432` and standalone `pgvisor-dashboard` on port `8080` (connecting to sidecar `/api/*` on port `8081`).
-5. Wait for all cluster health checks to report healthy and output connection details.
-
 ---
 
 ### Running via Docker Compose Directly
 
-If you prefer using Docker Compose without the bootstrap script:
+From a repository clone, you can launch the example cluster with `pgvisor -C examples up`, or use Docker Compose directly:
 
 ```bash
 # Start cluster in background
@@ -154,26 +137,26 @@ http://localhost:8080
 
 ### Cluster Lifecycle & Operations
 
-Manage your cluster using `./pgvisorctl.sh`:
+Manage your cluster using the native `pgvisor` CLI (pass `-C /opt/pgvisor` when targeting a specific cluster directory):
 
 ```bash
 # View live container logs
-./pgvisorctl.sh logs
+pgvisor logs
 
 # View logs of a specific service (e.g., proxy or node1)
-./pgvisorctl.sh logs pgvisor-proxy
+pgvisor logs pgvisor-proxy
 
 # Check cluster status and node health
-./pgvisorctl.sh status
+pgvisor status
 
 # Restart the cluster containers
-./pgvisorctl.sh restart
+pgvisor restart
 
 # Stop the cluster (all database volumes and data preserved)
-./pgvisorctl.sh down
+pgvisor down
 
 # Stop the cluster and wipe persistent data volumes (clean reset)
-./pgvisorctl.sh clean
+pgvisor clean
 ```
 
 ---
