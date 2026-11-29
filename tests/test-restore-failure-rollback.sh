@@ -182,7 +182,14 @@ echo "✓ Original data preserved: id=1, val='${VERIFIED_VAL}'"
 
 # Execute a write statement through the proxy to ensure read/write traffic is fully operational
 run_sql "INSERT INTO t_failover_test (id, val) VALUES (2, 'write_after_failed_restore');"
-TOTAL_ROWS=$(run_sql "SELECT count(*) FROM t_failover_test;")
+TOTAL_ROWS=""
+for attempt in 1 2 3 4 5; do
+    TOTAL_ROWS=$(run_sql "SELECT count(*) FROM t_failover_test;" 2>/dev/null || true)
+    if [ "${TOTAL_ROWS}" = "2" ]; then
+        break
+    fi
+    sleep 1
+done
 if [ "${TOTAL_ROWS}" != "2" ]; then
     echo "FAILED: Could not write new row through proxy after failed restore. Row count: ${TOTAL_ROWS}"
     exit 1

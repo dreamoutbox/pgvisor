@@ -39,7 +39,7 @@ run_proxy_sql() {
     local attempt
     for attempt in $(seq 1 "${max_attempts}"); do
         if command -v psql &> /dev/null; then
-            if output=$(PGPASSWORD="" PGCONNECT_TIMEOUT=5 timeout 15 psql -h "${host}" -p "${port}" -U postgres -d postgres -t -A -c "${query}" 2>&1); then
+            if output=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" PGCONNECT_TIMEOUT=5 timeout 15 psql -h "${host}" -p "${port}" -U postgres -d postgres -t -A -c "${query}" 2>&1); then
                 echo "${output}"
                 return 0
             fi

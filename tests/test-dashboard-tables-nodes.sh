@@ -59,7 +59,7 @@ exec_sql_db() {
     local db="$1"
     local sql="$2"
     if command -v psql &> /dev/null; then
-        PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d "${db}" -c "${sql}"
+        PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d "${db}" -c "${sql}"
     else
         docker compose -p "${PROJECT_NAME}" -f "${COMPOSE_FILE}" exec -T pgvisor-proxy psql -h localhost -p 5432 -U postgres -d "${db}" -c "${sql}"
     fi
@@ -293,9 +293,10 @@ echo "Verified audit entry: ${HAS_UPDATE_AUDIT}"
 
 echo ""
 echo "[9/9] Testing multiple database support in Database Explorer..."
+LEADER_CONTAINER="${PROJECT_NAME}-node${LEADER_ID}"
 exec_sql "CREATE DATABASE test_extra_db;"
-exec_sql_db test_extra_db "CREATE TABLE products (id serial primary key, name text, price integer);"
-exec_sql_db test_extra_db "INSERT INTO products (name, price) VALUES ('Widget A', 100), ('Widget B', 250);"
+docker exec -i "${LEADER_CONTAINER}" psql -h localhost -U postgres -d test_extra_db -c "CREATE TABLE products (id serial primary key, name text, price integer);"
+docker exec -i "${LEADER_CONTAINER}" psql -h localhost -U postgres -d test_extra_db -c "INSERT INTO products (name, price) VALUES ('Widget A', 100), ('Widget B', 250);"
 
 DBS_JSON=""
 for attempt in $(seq 1 10); do

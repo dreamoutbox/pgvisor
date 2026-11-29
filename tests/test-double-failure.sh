@@ -137,7 +137,7 @@ echo "+ Confirmed: node3 sidecar role is '${N3_SIDE_ROLE}' (no split-brain promo
 echo "Verifying write via proxy fails (single attempt) — expecting failure (no leader in cluster)..."
 PROXY_WRITE_OK=false
 if command -v psql &> /dev/null; then
-    if PGPASSWORD="" PGCONNECT_TIMEOUT=3 timeout 12 psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -c "INSERT INTO ${TABLE_NAME} (val) VALUES ('should_not_exist_proxy');" > /dev/null 2>&1; then
+    if PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" PGCONNECT_TIMEOUT=3 timeout 12 psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -c "INSERT INTO ${TABLE_NAME} (val) VALUES ('should_not_exist_proxy');" > /dev/null 2>&1; then
         PROXY_WRITE_OK=true
     fi
 else

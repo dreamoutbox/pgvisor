@@ -41,7 +41,7 @@ wait_for_proxy_ready "http://localhost:${TEST_DASHBOARD_PORT}" 60
 echo "[3/3] Executing CRUD operations..."
 if command -v psql &> /dev/null; then
     echo "Using local psql connecting to PgVisor proxy at localhost:${TEST_PROXY_PORT}..."
-    PGPASSWORD="" psql -h localhost -p "${TEST_PROXY_PORT}" -U postgres -d postgres -f "${SQL_FILE}"
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h localhost -p "${TEST_PROXY_PORT}" -U postgres -d postgres -f "${SQL_FILE}"
 else
     echo "Running psql inside pgvisor-crud-proxy container..."
     docker compose -p "${PROJECT_NAME}" -f "${COMPOSE_FILE}" exec -T pgvisor-proxy psql -h localhost -p 5432 -U postgres -d postgres -f /scripts/test-crud.sql

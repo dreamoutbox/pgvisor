@@ -73,7 +73,7 @@ api_login "${DASHBOARD_URL}"
 # ---------------------------------------------------------------
 echo "[1/4] Running SQL fixture ${SQL_FILE}..."
 if command -v psql &> /dev/null; then
-    PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres \
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres \
         --set ON_ERROR_STOP=off \
         -f "${SQL_FILE}" || true
 else
@@ -93,7 +93,12 @@ echo "[2/4] Re-running scenarios for precise assertion..."
 echo "  Scenario 1: BEGIN...COMMIT"
 run_sql "DROP TABLE IF EXISTS txn_assert;" > /dev/null
 run_sql "CREATE TABLE txn_assert (id SERIAL PRIMARY KEY, val TEXT NOT NULL);" > /dev/null
-run_sql "BEGIN; INSERT INTO txn_assert (val) VALUES ('alpha'); INSERT INTO txn_assert (val) VALUES ('beta'); COMMIT;" > /dev/null
+PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -v ON_ERROR_STOP=1 > /dev/null <<'EOF'
+BEGIN;
+INSERT INTO txn_assert (val) VALUES ('alpha');
+INSERT INTO txn_assert (val) VALUES ('beta');
+COMMIT;
+EOF
 
 COMMITTED_COUNT=""
 for attempt in 1 2 3 4 5; do
@@ -111,7 +116,11 @@ echo "  SUCCESS: Scenario 1 passed — committed rows visible (count=${COMMITTED
 
 # --- Scenario 2: BEGIN...ROLLBACK ---
 echo "  Scenario 2: BEGIN...ROLLBACK"
-run_sql "BEGIN; INSERT INTO txn_assert (val) VALUES ('should-vanish'); ROLLBACK;" > /dev/null
+PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -v ON_ERROR_STOP=1 > /dev/null <<'EOF'
+BEGIN;
+INSERT INTO txn_assert (val) VALUES ('should-vanish');
+ROLLBACK;
+EOF
 
 ROLLED_BACK=""
 for attempt in 1 2 3 4 5; do
@@ -130,16 +139,13 @@ echo "  SUCCESS: Scenario 2 passed — rolled-back row absent (count=${ROLLED_BA
 # --- Scenario 3: Error mid-transaction + ROLLBACK ---
 echo "  Scenario 3: error mid-transaction + ROLLBACK"
 # Use ON_ERROR_STOP=off so psql continues after the division-by-zero error.
-if command -v psql &> /dev/null; then
-    PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres \
-        --set ON_ERROR_STOP=off -t -A \
-        -c "BEGIN; INSERT INTO txn_assert (val) VALUES ('pre-error'); SELECT 1/0; ROLLBACK;" > /dev/null 2>&1 || true
-else
-    docker compose -p "${PROJECT_NAME}" -f "${COMPOSE_FILE}" exec -T pgvisor-proxy \
-        psql -h localhost -p 5432 -U postgres -d postgres \
-        --set ON_ERROR_STOP=off -t -A \
-        -c "BEGIN; INSERT INTO txn_assert (val) VALUES ('pre-error'); SELECT 1/0; ROLLBACK;" > /dev/null 2>&1 || true
-fi
+PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres \
+    --set ON_ERROR_STOP=off -t -A > /dev/null 2>&1 <<'EOF' || true
+BEGIN;
+INSERT INTO txn_assert (val) VALUES ('pre-error');
+SELECT 1/0;
+ROLLBACK;
+EOF
 
 ERROR_ROW=""
 for attempt in 1 2 3 4 5; do

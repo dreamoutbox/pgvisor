@@ -62,7 +62,7 @@ wait_for_proxy_ready "${DASHBOARD_URL}" 60 "${AUTH_HEADER[@]}"
 echo "[3/5] Initializing pgbench schema (scale factor ${PGBENCH_SCALE})..."
 # Note: Use -I dtGvp (server-side generation) so COPY data generation executes server-side
 # via standard SQL statements through pgvisor-proxy, avoiding client-side raw COPY streaming hang.
-PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -i -I dtGvp -s "${PGBENCH_SCALE}" --quiet
+PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -i -I dtGvp -s "${PGBENCH_SCALE}" --quiet
 
 # Let replication catch up to standbys
 echo "Waiting for replication sync across replicas..."
@@ -125,10 +125,10 @@ for clients in "${CONCURRENCY_LEVELS[@]}"; do
     echo "Running read-only: clients=${clients}, threads=${threads}, duration=${BENCH_DURATION}s..."
 
     # Warm-up 2s
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -S -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -S -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
 
     # Benchmark
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -S -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -S -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
 
     res=$(parse_pgbench_output "${out_file}")
     tps=$(echo "${res}" | cut -d'|' -f1)
@@ -161,10 +161,10 @@ for clients in "${CONCURRENCY_LEVELS[@]}"; do
     echo "Running write-heavy TPC-B: clients=${clients}, threads=${threads}, duration=${BENCH_DURATION}s..."
 
     # Warm-up 2s
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
 
     # Benchmark
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
 
     res=$(parse_pgbench_output "${out_file}")
     tps=$(echo "${res}" | cut -d'|' -f1)
@@ -196,10 +196,10 @@ for clients in "${CONCURRENCY_LEVELS[@]}"; do
     echo "Running mixed simple-update: clients=${clients}, threads=${threads}, duration=${BENCH_DURATION}s..."
 
     # Warm-up 2s
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -N -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -N -T 2 -c "${clients}" -j "${threads}" >/dev/null 2>&1 || true
 
     # Benchmark
-    PGPASSWORD="" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -N -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
+    PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" pgbench -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -N -T "${BENCH_DURATION}" -c "${clients}" -j "${threads}" -P "${PGBENCH_PROGRESS}" -r > "${out_file}" 2>&1 || true
 
     res=$(parse_pgbench_output "${out_file}")
     tps=$(echo "${res}" | cut -d'|' -f1)

@@ -171,7 +171,7 @@ if command -v psql &> /dev/null; then
     # Single psql session: BEGIN, then SELECT pg_is_in_recovery(), then COMMIT.
     # -c flags execute in sequence on the same connection; the proxy sees one
     # TCP session so the TransactionTracker state is preserved across -c flags.
-    IN_TXN_RECOVERY=$(PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" \
+    IN_TXN_RECOVERY=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" \
         -U postgres -d postgres \
         --set ON_ERROR_STOP=on -t -A \
         -c "BEGIN;" \

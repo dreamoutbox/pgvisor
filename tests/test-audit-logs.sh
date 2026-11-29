@@ -59,7 +59,7 @@ run_proxy_sql "SELECT 1;" 15 "${PROXY_PORT}" "${PROXY_HOST}" > /dev/null
 exec_sql() {
     local sql="$1"
     if command -v psql &> /dev/null; then
-        PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -c "${sql}"
+        PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U postgres -d postgres -c "${sql}"
     else
         docker compose -p "${PROJECT_NAME}" -f "${COMPOSE_FILE}" exec -T pgvisor-proxy psql -h localhost -p 5432 -U postgres -d postgres -c "${sql}"
     fi

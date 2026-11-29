@@ -5,7 +5,6 @@ volumes:
   node1_data:
   node2_data:
   node3_data:
-  proxy_tls_data:
 
 services:
   minio:
@@ -183,29 +182,18 @@ services:
       retries: 10
 
   pgvisor-proxy:
-    image: dreamoutbox/pgvisor:latest
-    pull_policy: never
+    image: ghcr.io/pgdogdev/pgdog:v0.1.65
     container_name: pgvisor-double-failure-proxy
-    entrypoint: [ "pgvisor-proxy" ]
     restart: unless-stopped
     cpus: 1
     mem_limit: 1g
     ports:
       - "6732:5432"
     environment:
-      PGVISOR_PROXY_LISTEN: 0.0.0.0:5432
-      PGVISOR_LEADER_ADDR: pgvisor-node1:5432
-      PGVISOR_STANDBY_ADDRS: pgvisor-node2:5432,pgvisor-node3:5432
-      PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       RUST_LOG: info
-      PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}
-      PGVISOR_TLS_REQUIRED: ${PGVISOR_TLS_REQUIRED:-false}
-      PGVISOR_TLS_CERT_DIR: /var/lib/postgresql/tls
-      PGVISOR_TLS_CERT_FILE: ${PGVISOR_TLS_CERT_FILE:-}
-      PGVISOR_TLS_KEY_FILE: ${PGVISOR_TLS_KEY_FILE:-}
     volumes:
-      - ../scripts:/scripts:ro
-      - proxy_tls_data:/var/lib/postgresql/tls
+      - ../pgdog/pgdog.toml:/pgdog/pgdog.toml:ro
+      - ../pgdog/users.toml:/pgdog/users.toml:ro
     depends_on:
       pgvisor-node1:
         condition: service_healthy

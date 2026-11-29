@@ -2,14 +2,16 @@
 host = "0.0.0.0"
 port = 5432
 default_pool_size = 20
-read_write_split = "include_primary_if_replica_banned"
+read_write_split = "exclude_primary"
 passthrough_auth = "enabled_plain"
 healthcheck_interval = 2_000
+healthcheck_timeout = 2_000
 idle_healthcheck_interval = 2_000
+connect_timeout = 2_000
 lsn_check_delay = 0
 lsn_check_interval = 1_000
-lsn_check_timeout = 5_000
-ban_timeout = 5_000
+lsn_check_timeout = 2_000
+ban_timeout = 30_000
 rollback_timeout = 5_000
 
 [[databases]]

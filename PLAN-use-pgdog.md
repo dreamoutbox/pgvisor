@@ -39,14 +39,14 @@
   - [x] Update `scripts/generate_test_composes.py` (`tls` profile) and `tests/test-tls.sh` to generate/mount PEM certificates (e.g., via `dev-generate-ssl.sh` or test-scoped cert generation before `cluster_up`) and verify PgDog TLS handshake (`sslmode=require`, plain rejection, `openssl s_client -starttls postgres`) instead of asserting proxy self-generation in `/var/lib/postgresql/tls`.
 - Done when: `./tests/test-tls.sh` passes end-to-end.
 
-### Phase 4: Regenerate test composes and verify integration tests [STATUS: TODO]
+### Phase 4: Regenerate test composes and verify integration tests [STATUS: DONE]
 - Goal: Migrate all 24 generated test profiles and integration tests to PgDog and verify routing, failover, scale-out, and restore behavior.
 - Tasks:
-  - [ ] Update `scripts/generate_test_composes.py` to rewrite `./pgdog:` volume paths to `../pgdog:`, update the `proxy-failover-proxy2` overlay to use `ghcr.io/pgdogdev/pgdog`, and regenerate all `composes/docker-compose.*.yml`.
-  - [ ] Update `tests/test-add-node.sh` to supply a 4-node `pgdog.toml` and trigger PgDog reload (`kill -HUP` / admin `RELOAD;`) after `pgvisor-node4` joins.
-  - [ ] Run and fix any PgDog-specific assertions in routing/transaction/failover/auth tests (`test-routing.sh`, `test-transaction.sh`, `test-proxy-failover.sh`, `test-users-permissions.sh`, `test-failover.sh`, `test-switchover.sh`, `test-double-failure.sh`, `test-restart-leader.sh`).
-  - [ ] Run restore/PITR tests (`test-backup-restore.sh`, `test-incremental-pitr.sh`, `test-promoted-restore.sh`, `test-timeline-divergence.sh`, `test-restore-failure-rollback.sh`); if stale pooled connections occur after timeline rewind, add an admin `RECONNECT;` call during restore coordination.
-  - [ ] Update helper/dev scripts that reference `pgvisor-proxy` internals (`tests/lib/helper.sh`, `dev-dump-logs.sh`, `dev-loadtest.sh`).
+  - [x] Update `scripts/generate_test_composes.py` to rewrite `./pgdog:` volume paths to `../pgdog:`, update the `proxy-failover-proxy2` overlay to use `ghcr.io/pgdogdev/pgdog`, and regenerate all `composes/docker-compose.*.yml`.
+  - [x] Update `tests/test-add-node.sh` to supply a 4-node `pgdog.toml` and trigger PgDog reload (`kill -HUP` / admin `RELOAD;`) after `pgvisor-node4` joins.
+  - [x] Run and fix any PgDog-specific assertions in routing/transaction/failover/auth tests (`test-routing.sh`, `test-transaction.sh`, `test-proxy-failover.sh`, `test-users-permissions.sh`, `test-failover.sh`, `test-switchover.sh`, `test-double-failure.sh`, `test-restart-leader.sh`).
+  - [x] Run restore/PITR tests (`test-backup-restore.sh`, `test-incremental-pitr.sh`, `test-promoted-restore.sh`, `test-timeline-divergence.sh`, `test-restore-failure-rollback.sh`); if stale pooled connections occur after timeline rewind, add an admin `RECONNECT;` call during restore coordination.
+  - [x] Update helper/dev scripts that reference `pgvisor-proxy` internals (`tests/lib/helper.sh`, `dev-dump-logs.sh`, `dev-loadtest.sh`).
 - Done when: `./test.sh` passes across the Docker Compose integration test suite.
 
 ### Phase 5: Update `pgvisor-cli` setup templates and CLI tests [STATUS: TODO]
