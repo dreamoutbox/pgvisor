@@ -26,7 +26,7 @@ pub use control::{SidecarEventRecord, StatusResponse};
 use election::spawn_election_monitor;
 use logging::SidecarLogCaptureLayer;
 use pgvisor_core::audit::AuditLog;
-use pgvisor_core::backup::{BackupManager, BackupScheduleConfig};
+use pgvisor_core::backup::BackupManager;
 use pgvisor_core::pg_client::PgConnection;
 use supervisor::{InitOutcome, PostgresSupervisor};
 use tokio::signal::unix::{signal, SignalKind};
@@ -35,7 +35,7 @@ use tracing::{info, warn};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
 use version::detect_postgres_version;
-use wal::{run_archive_wal, run_restore_wal};
+use wal::{run_archive_wal, run_restore_wal, sidecar_backup_config_from_env};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -273,10 +273,7 @@ async fn main() -> Result<()> {
     info!(%pg_version, "Detected PostgreSQL server version");
 
     // Initialize OpenDAL storage operator for backup management if configured
-    let mut backup_config = BackupScheduleConfig::from_env();
-    if env::var("S3_ENDPOINT").is_err() && env::var("PGVISOR_S3_ENDPOINT").is_err() {
-        backup_config.minio_endpoint = "http://minio:9000".to_string();
-    }
+    let backup_config = sidecar_backup_config_from_env();
     let backup_retention = BackupRetentionConfig::from_schedule_config(&backup_config);
 
     let s3_operator = backup_config.build_operator().ok();

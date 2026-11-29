@@ -8,10 +8,10 @@ set -eu
 # Retries until the endpoint is healthy and the bucket is verified.
 # ==============================================================================
 
-ENDPOINT="${S3_ENDPOINT:-http://minio:9000}"
-BUCKET="${S3_BUCKET:-pgvisor-backups}"
-ACCESS_KEY="${S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-minioadmin}}"
-SECRET_KEY="${S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-minioadmin}}"
+ENDPOINT="${PGVISOR_S3_ENDPOINT:-http://minio:9000}"
+BUCKET="${PGVISOR_S3_BUCKET:-pgvisor-backups}"
+ACCESS_KEY="${PGVISOR_S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-minioadmin}}"
+SECRET_KEY="${PGVISOR_S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-minioadmin}}"
 REGION="${S3_REGION:-us-east-1}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-30}"
 

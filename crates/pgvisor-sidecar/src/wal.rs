@@ -3,22 +3,23 @@ use std::env;
 use anyhow::Result;
 use pgvisor_core::backup::{BackupManager, BackupScheduleConfig};
 
+const DEFAULT_SIDECAR_S3_ENDPOINT: &str = "http://minio:9000";
+
+/// Loads sidecar backup storage configuration from `PGVISOR_S3_*` environment variables,
+/// defaulting the endpoint to `http://minio:9000` for in-cluster Docker/Compose deployments.
+pub fn sidecar_backup_config_from_env() -> BackupScheduleConfig {
+    let mut backup_config = BackupScheduleConfig::from_env();
+    if env::var("PGVISOR_S3_ENDPOINT").is_err() {
+        backup_config.minio_endpoint = DEFAULT_SIDECAR_S3_ENDPOINT.to_string();
+    }
+    backup_config
+}
+
 /// Executes WAL segment archiving command to remote S3/MinIO storage.
 pub async fn run_archive_wal(source_path: &str, file_name: &str) -> Result<()> {
-    let s3_endpoint = env::var("S3_ENDPOINT").unwrap_or_else(|_| "http://minio:9000".to_string());
-    let s3_bucket = env::var("S3_BUCKET").unwrap_or_else(|_| "pgvisor-backups".to_string());
-    let s3_access_key = env::var("S3_ACCESS_KEY").unwrap_or_else(|_| "minioadmin".to_string());
-    let s3_secret_key = env::var("S3_SECRET_KEY").unwrap_or_else(|_| "minioadmin".to_string());
     let cluster_id =
         env::var("PGVISOR_CLUSTER_ID").unwrap_or_else(|_| "pgvisor-cluster".to_string());
-
-    let backup_config = BackupScheduleConfig {
-        minio_endpoint: s3_endpoint,
-        minio_bucket: s3_bucket,
-        access_key: s3_access_key,
-        secret_key: s3_secret_key,
-        ..Default::default()
-    };
+    let backup_config = sidecar_backup_config_from_env();
 
     let operator = backup_config.build_operator().map_err(|e| {
         eprintln!("Failed to build OpenDAL operator for WAL archive: {e}");
@@ -39,20 +40,9 @@ pub async fn run_archive_wal(source_path: &str, file_name: &str) -> Result<()> {
 
 /// Executes WAL segment restore command from remote S3/MinIO storage.
 pub async fn run_restore_wal(file_name: &str, target_path: &str) -> Result<()> {
-    let s3_endpoint = env::var("S3_ENDPOINT").unwrap_or_else(|_| "http://minio:9000".to_string());
-    let s3_bucket = env::var("S3_BUCKET").unwrap_or_else(|_| "pgvisor-backups".to_string());
-    let s3_access_key = env::var("S3_ACCESS_KEY").unwrap_or_else(|_| "minioadmin".to_string());
-    let s3_secret_key = env::var("S3_SECRET_KEY").unwrap_or_else(|_| "minioadmin".to_string());
     let cluster_id =
         env::var("PGVISOR_CLUSTER_ID").unwrap_or_else(|_| "pgvisor-cluster".to_string());
-
-    let backup_config = BackupScheduleConfig {
-        minio_endpoint: s3_endpoint,
-        minio_bucket: s3_bucket,
-        access_key: s3_access_key,
-        secret_key: s3_secret_key,
-        ..Default::default()
-    };
+    let backup_config = sidecar_backup_config_from_env();
 
     let operator = backup_config.build_operator().map_err(|e| {
         eprintln!("Failed to build OpenDAL operator for WAL restore: {e}");

@@ -232,10 +232,10 @@ swarm_init_s3_bucket() {
     echo "Initializing S3 backup bucket in Swarm network ${network_name}..."
     docker exec "${SWARM_DIND_CONTAINER}" docker run --rm \
         --network "${network_name}" \
-        -e S3_ENDPOINT="http://minio:9000" \
-        -e S3_BUCKET="pgvisor-backups" \
-        -e S3_ACCESS_KEY="minioadmin" \
-        -e S3_SECRET_KEY="minioadmin" \
+        -e PGVISOR_S3_ENDPOINT="http://minio:9000" \
+        -e PGVISOR_S3_BUCKET="pgvisor-backups" \
+        -e PGVISOR_S3_ACCESS_KEY="minioadmin" \
+        -e PGVISOR_S3_SECRET_KEY="minioadmin" \
         -v /workspace/scripts:/scripts:ro \
         --entrypoint /scripts/init-s3-bucket.sh \
         rustfs/rustfs:latest >/dev/null

@@ -39,8 +39,8 @@ Arguments:
 Options:
   -c, --cluster=NAME   Cluster name (default: ${CLUSTER_NAME})
   -d, --dir=DIR        Read from local directory instead of S3
-  -b, --bucket=BUCKET  Target S3 bucket name (default: ${S3_BUCKET})
-  -e, --endpoint=URL   S3 endpoint URL (default: ${S3_ENDPOINT})
+  -b, --bucket=BUCKET  Target S3 bucket name (default: ${PGVISOR_S3_BUCKET})
+  -e, --endpoint=URL   S3 endpoint URL (default: ${PGVISOR_S3_ENDPOINT})
   -j, --json           Output raw JSON instead of aligned table
   -h, --help           Show this help message
 
@@ -73,19 +73,19 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -b|--bucket)
-            S3_BUCKET="$2"
+            PGVISOR_S3_BUCKET="$2"
             shift 2
             ;;
         --bucket=*)
-            S3_BUCKET="${1#*=}"
+            PGVISOR_S3_BUCKET="${1#*=}"
             shift
             ;;
         -e|--endpoint)
-            S3_ENDPOINT="$2"
+            PGVISOR_S3_ENDPOINT="$2"
             shift 2
             ;;
         --endpoint=*)
-            S3_ENDPOINT="${1#*=}"
+            PGVISOR_S3_ENDPOINT="${1#*=}"
             shift
             ;;
         -j|--json)
@@ -158,20 +158,20 @@ collect_s3_backup_files() {
     local tmp_dir="$3"
     local base_prefix="clusters/${cluster}/basebackups"
 
-    s3_ensure_bucket_exists "${S3_BUCKET}"
+    s3_ensure_bucket_exists "${PGVISOR_S3_BUCKET}"
 
     if [ -n "${snap}" ]; then
         local key="${base_prefix}/${snap}.json"
         local dest="${tmp_dir}/${snap}.json"
-        if s3_download_object "${key}" "${dest}" "${S3_BUCKET}"; then
+        if s3_download_object "${key}" "${dest}" "${PGVISOR_S3_BUCKET}"; then
             echo "${dest}"
         else
-            echo "ERROR: Backup snapshot '${snap}' not found in S3 bucket '${S3_BUCKET}'" >&2
+            echo "ERROR: Backup snapshot '${snap}' not found in S3 bucket '${PGVISOR_S3_BUCKET}'" >&2
             return 1
         fi
     else
         local keys
-        keys=$(s3_list_all_keys "${S3_BUCKET}" "${base_prefix}/")
+        keys=$(s3_list_all_keys "${PGVISOR_S3_BUCKET}" "${base_prefix}/")
         if [ -z "${keys}" ]; then
             return 0
         fi
@@ -181,7 +181,7 @@ collect_s3_backup_files() {
                 local filename
                 filename=$(basename "${key}")
                 local dest="${tmp_dir}/${filename}"
-                s3_download_object "${key}" "${dest}" "${S3_BUCKET}"
+                s3_download_object "${key}" "${dest}" "${PGVISOR_S3_BUCKET}"
                 echo "${dest}"
             fi
         done <<< "${keys}"

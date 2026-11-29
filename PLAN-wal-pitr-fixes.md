@@ -24,21 +24,21 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 2: Standardize S3 environment variables to `PGVISOR_S3_*` [STATUS: TODO]
+### Phase 2: Standardize S3 environment variables to `PGVISOR_S3_*` [STATUS: DONE]
 - Goal: Use `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, and `PGVISOR_S3_SECRET_KEY` everywhere (breaking change; drop unprefixed `S3_*` variables) and eliminate duplicated env-loading in `wal.rs`.
 - Tasks:
-  - [ ] Update `BackupScheduleConfig::from_env()` in `crates/pgvisor-core/src/backup/manager.rs` to read only `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, `PGVISOR_S3_SECRET_KEY` (and remove `S3_RETENTION_DAYS` fallback, keeping `PGVISOR_BACKUP_RETENTION_DAYS`).
-  - [ ] Extract a shared helper in `crates/pgvisor-sidecar/src/wal.rs` (or a small sidecar backup-config helper) that calls `BackupScheduleConfig::from_env()` with the sidecar `http://minio:9000` default when `PGVISOR_S3_ENDPOINT` is unset, and use it in both `crates/pgvisor-sidecar/src/wal.rs` (`run_archive_wal`, `run_restore_wal`) and `crates/pgvisor-sidecar/src/main.rs`.
-  - [ ] Update `crates/pgvisor-dashboard/src/client/client_dashboard_state.rs` to read `PGVISOR_S3_ENDPOINT` and `PGVISOR_S3_BUCKET`.
-  - [ ] Update `crates/pgvisor-cli/src/setup/env_template.rs`, `compose_template.rs`, `generated_secrets.rs`, and `crates/pgvisor-cli/tests/setup_command_test.rs` to emit and assert `PGVISOR_S3_*`.
-  - [ ] Update compose, stack, and helper scripts:
+  - [x] Update `BackupScheduleConfig::from_env()` in `crates/pgvisor-core/src/backup/manager.rs` to read only `PGVISOR_S3_ENDPOINT`, `PGVISOR_S3_BUCKET`, `PGVISOR_S3_ACCESS_KEY`, `PGVISOR_S3_SECRET_KEY` (and remove `S3_RETENTION_DAYS` fallback, keeping `PGVISOR_BACKUP_RETENTION_DAYS`).
+  - [x] Extract a shared helper in `crates/pgvisor-sidecar/src/wal.rs` (or a small sidecar backup-config helper) that calls `BackupScheduleConfig::from_env()` with the sidecar `http://minio:9000` default when `PGVISOR_S3_ENDPOINT` is unset, and use it in both `crates/pgvisor-sidecar/src/wal.rs` (`run_archive_wal`, `run_restore_wal`) and `crates/pgvisor-sidecar/src/main.rs`.
+  - [x] Update `crates/pgvisor-dashboard/src/client/client_dashboard_state.rs` to read `PGVISOR_S3_ENDPOINT` and `PGVISOR_S3_BUCKET`.
+  - [x] Update `crates/pgvisor-cli/src/setup/env_template.rs`, `compose_template.rs`, `generated_secrets.rs`, and `crates/pgvisor-cli/tests/setup_command_test.rs` to emit and assert `PGVISOR_S3_*`.
+  - [x] Update compose, stack, and helper scripts:
     - `docker-compose.yml`, `docker-compose.with-tls.yml`
     - `examples/docker-compose.yml`, `examples/docker-compose.add-node4.yml`, `examples/scripts/init-s3-bucket.sh`
     - `stacks/docker-stack.yml`, `stacks/docker-stack.add-node.yml`
     - `scripts/init-s3-bucket.sh`, `scripts/lib/s3-common.sh`, `tests/lib/swarm-helper.sh`
     - `dev-take-backups-snapshot-s3.sh`, `dev-import-backups-snapshot-s3.sh`, `dev-inspect-backup.sh`, `dev-inspect-timeline.sh`
     - Regenerate `composes/docker-compose.*.yml` via `scripts/generate_test_composes.py` (updating the generator if it references `S3_*`).
-  - [ ] Update `DEVELOPMENT.md` references to `PGVISOR_S3_*`.
+  - [x] Update `DEVELOPMENT.md` references to `PGVISOR_S3_*`.
 - Done when: `rg "\bS3_(ENDPOINT|BUCKET|ACCESS_KEY|SECRET_KEY|RETENTION_DAYS)\b" crates/ docker-compose*.yml composes/ examples/ stacks/ scripts/ tests/ dev-*.sh` returns zero matches, and `cargo nextest run --test-threads 1 --fail-fast` passes.
 
 ---

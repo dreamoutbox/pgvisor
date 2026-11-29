@@ -44,10 +44,10 @@ impl ComposeTemplate {
       - "127.0.0.1:${S3_API_PORT:-9000}:9000"
       - "127.0.0.1:${S3_CONSOLE_PORT:-9001}:9001"
     environment:
-      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
-      MINIO_ROOT_USER: ${S3_ACCESS_KEY}
-      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY}
+      RUSTFS_ACCESS_KEY: ${PGVISOR_S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${PGVISOR_S3_SECRET_KEY}
+      MINIO_ROOT_USER: ${PGVISOR_S3_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${PGVISOR_S3_SECRET_KEY}
       RUSTFS_CONSOLE_ENABLE: "true"
     volumes:
       - rustfs_data:/data
@@ -69,11 +69,11 @@ impl ComposeTemplate {
     volumes:
       - ./scripts:/scripts:ro
     environment:
-      S3_ENDPOINT: ${S3_ENDPOINT:-http://rustfs:9000}
-      S3_BUCKET: ${S3_BUCKET:-pgvisor-backups}
+      PGVISOR_S3_ENDPOINT: ${PGVISOR_S3_ENDPOINT:-http://rustfs:9000}
+      PGVISOR_S3_BUCKET: ${PGVISOR_S3_BUCKET:-pgvisor-backups}
       S3_REGION: ${S3_REGION:-us-east-1}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      PGVISOR_S3_ACCESS_KEY: ${PGVISOR_S3_ACCESS_KEY}
+      PGVISOR_S3_SECRET_KEY: ${PGVISOR_S3_SECRET_KEY}
     entrypoint: ["/scripts/init-s3-bucket.sh"]
 
 "#
@@ -104,11 +104,11 @@ impl ComposeTemplate {
             s,
             "      PGVISOR_PEERS: http://pgvisor-node1:8080,http://pgvisor-node2:8080,http://pgvisor-node3:8080"
         );
-        let _ = writeln!(s, "      S3_ENDPOINT: ${{S3_ENDPOINT}}");
-        let _ = writeln!(s, "      S3_BUCKET: ${{S3_BUCKET:-pgvisor-backups}}");
+        let _ = writeln!(s, "      PGVISOR_S3_ENDPOINT: ${{PGVISOR_S3_ENDPOINT}}");
+        let _ = writeln!(s, "      PGVISOR_S3_BUCKET: ${{PGVISOR_S3_BUCKET:-pgvisor-backups}}");
         let _ = writeln!(s, "      S3_REGION: ${{S3_REGION:-us-east-1}}");
-        let _ = writeln!(s, "      S3_ACCESS_KEY: ${{S3_ACCESS_KEY}}");
-        let _ = writeln!(s, "      S3_SECRET_KEY: ${{S3_SECRET_KEY}}");
+        let _ = writeln!(s, "      PGVISOR_S3_ACCESS_KEY: ${{PGVISOR_S3_ACCESS_KEY}}");
+        let _ = writeln!(s, "      PGVISOR_S3_SECRET_KEY: ${{PGVISOR_S3_SECRET_KEY}}");
         let _ = writeln!(s, "      PGVISOR_CLUSTER_SECRET: ${{PGVISOR_CLUSTER_SECRET}}");
         let _ = writeln!(s, "      PGVISOR_API_SESSION_SECRET: ${{PGVISOR_API_SESSION_SECRET}}");
         let _ = writeln!(s, "      PGVISOR_TLS_ENABLED: ${{PGVISOR_TLS_ENABLED:-false}}");

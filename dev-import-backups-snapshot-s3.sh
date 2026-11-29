@@ -15,8 +15,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/scripts/lib/s3-common.sh"
 
 SRC_DIR="${SNAPSHOT_DIR:-${SCRIPT_DIR}/debug-s3-bucket-snapshot}"
-TARGET_BUCKET="${S3_BUCKET}"
-TARGET_ENDPOINT="${S3_ENDPOINT}"
+TARGET_BUCKET="${PGVISOR_S3_BUCKET}"
+TARGET_ENDPOINT="${PGVISOR_S3_ENDPOINT}"
 DO_CLEAN=false
 
 usage() {
@@ -27,8 +27,8 @@ Uploads all files from a local snapshot directory into the S3 backups bucket.
 
 Options:
   -d, --dir=DIR        Source directory to import from (default: ./debug-s3-bucket-snapshot)
-  -b, --bucket=BUCKET  Target S3 bucket name (default: ${S3_BUCKET})
-  -e, --endpoint=URL   S3 endpoint URL (default: ${S3_ENDPOINT})
+  -b, --bucket=BUCKET  Target S3 bucket name (default: ${PGVISOR_S3_BUCKET})
+  -e, --endpoint=URL   S3 endpoint URL (default: ${PGVISOR_S3_ENDPOINT})
   -c, --clean          Wipe target S3 bucket before importing
   -h, --help           Show this help message
 
@@ -82,21 +82,21 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-S3_ENDPOINT="${TARGET_ENDPOINT}"
-S3_BUCKET="${TARGET_BUCKET}"
+PGVISOR_S3_ENDPOINT="${TARGET_ENDPOINT}"
+PGVISOR_S3_BUCKET="${TARGET_BUCKET}"
 
 if [ ! -d "${SRC_DIR}" ]; then
     echo "ERROR: Snapshot directory '${SRC_DIR}' does not exist." >&2
     exit 1
 fi
 
-echo "Connecting to S3 at ${S3_ENDPOINT} (bucket: ${S3_BUCKET})..."
-s3_ensure_bucket_exists "${S3_BUCKET}"
+echo "Connecting to S3 at ${PGVISOR_S3_ENDPOINT} (bucket: ${PGVISOR_S3_BUCKET})..."
+s3_ensure_bucket_exists "${PGVISOR_S3_BUCKET}"
 
 if [ "${DO_CLEAN}" = true ]; then
-    echo "Cleaning existing objects in S3 bucket '${S3_BUCKET}'..."
-    s3_wipe_bucket "${S3_BUCKET}"
-    echo "Bucket '${S3_BUCKET}' is now clean."
+    echo "Cleaning existing objects in S3 bucket '${PGVISOR_S3_BUCKET}'..."
+    s3_wipe_bucket "${PGVISOR_S3_BUCKET}"
+    echo "Bucket '${PGVISOR_S3_BUCKET}' is now clean."
 fi
 
 # Find all files in SRC_DIR
@@ -108,15 +108,15 @@ if [ "${TOTAL_FILES}" -eq 0 ]; then
     exit 0
 fi
 
-echo "Importing ${TOTAL_FILES} file(s) from '${SRC_DIR}' into bucket '${S3_BUCKET}'..."
+echo "Importing ${TOTAL_FILES} file(s) from '${SRC_DIR}' into bucket '${PGVISOR_S3_BUCKET}'..."
 
 count=0
 for local_file in "${FILES[@]}"; do
     # Derive object key relative to SRC_DIR
     rel_key="${local_file#"${SRC_DIR}"/}"
-    s3_upload_object "${local_file}" "${rel_key}" "${S3_BUCKET}"
+    s3_upload_object "${local_file}" "${rel_key}" "${PGVISOR_S3_BUCKET}"
     count=$((count + 1))
     echo "[${count}/${TOTAL_FILES}] Uploaded: ${rel_key}"
 done
 
-echo "Successfully imported ${count} object(s) into S3 bucket '${S3_BUCKET}'."
+echo "Successfully imported ${count} object(s) into S3 bucket '${PGVISOR_S3_BUCKET}'."

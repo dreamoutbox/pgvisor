@@ -89,7 +89,7 @@ fn bundled_setup_generates_rustfs_compose_random_secrets_and_permissions() {
     let env = std::fs::read_to_string(dir.path().join(".env")).expect("env");
     assert!(env.contains("PGVISOR_CLUSTER_ID=test-cluster"));
     assert!(env.contains("PGVISOR_DASHBOARD_BIND=127.0.0.1"));
-    assert!(env.contains("S3_ENDPOINT=http://rustfs:9000"));
+    assert!(env.contains("PGVISOR_S3_ENDPOINT=http://rustfs:9000"));
     assert!(!env.contains("POSTGRES_PASSWORD=postgres\n"));
 
     let env_mode = std::fs::metadata(dir.path().join(".env"))
@@ -124,9 +124,9 @@ fn external_s3_omits_rustfs_and_init_script() {
     assert!(!dir.path().join("scripts/init-s3-bucket.sh").exists());
 
     let env = std::fs::read_to_string(dir.path().join(".env")).expect("env");
-    assert!(env.contains("S3_ENDPOINT=https://s3.example.com"));
-    assert!(env.contains("S3_ACCESS_KEY=ext-access"));
-    assert!(env.contains("S3_SECRET_KEY=ext-secret"));
+    assert!(env.contains("PGVISOR_S3_ENDPOINT=https://s3.example.com"));
+    assert!(env.contains("PGVISOR_S3_ACCESS_KEY=ext-access"));
+    assert!(env.contains("PGVISOR_S3_SECRET_KEY=ext-secret"));
 }
 
 #[test]

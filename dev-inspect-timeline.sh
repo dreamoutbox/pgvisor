@@ -290,7 +290,7 @@ inspect_s3_history() {
 
     local prefix="clusters/${cluster}/wal/"
     local keys
-    keys=$(s3_list_all_keys "${S3_BUCKET}" "${prefix}")
+    keys=$(s3_list_all_keys "${PGVISOR_S3_BUCKET}" "${prefix}")
     if [ -z "${keys}" ]; then
         return 0
     fi
@@ -306,7 +306,7 @@ inspect_s3_history() {
             local target_tl=$((16#${hex_tl}))
             local local_dest="${tmp_dir}/${fname}"
 
-            if s3_download_object "${key}" "${local_dest}" "${S3_BUCKET}" 2>/dev/null; then
+            if s3_download_object "${key}" "${local_dest}" "${PGVISOR_S3_BUCKET}" 2>/dev/null; then
                 while IFS= read -r line; do
                     if [ -n "${line}" ] && [[ ! "${line}" =~ ^[[:space:]]*# ]]; then
                         local parent_tl switch_lsn reason

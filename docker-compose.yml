@@ -58,10 +58,10 @@ services:
       PGVISOR_NODE_ID: 1
       PGVISOR_ROLE: leader
       PGVISOR_PEERS: http://pgvisor-node1:8080,http://pgvisor-node2:8080,http://pgvisor-node3:8080
-      S3_ENDPOINT: http://minio:9000
-      S3_BUCKET: pgvisor-backups
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
+      PGVISOR_S3_ENDPOINT: http://minio:9000
+      PGVISOR_S3_BUCKET: pgvisor-backups
+      PGVISOR_S3_ACCESS_KEY: minioadmin
+      PGVISOR_S3_SECRET_KEY: minioadmin
       PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       PGVISOR_API_SESSION_SECRET: ${PGVISOR_API_SESSION_SECRET:-pgvisor-dev-api-session-secret}
       PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}
@@ -105,10 +105,10 @@ services:
       PGVISOR_NODE_ID: 2
       PGVISOR_ROLE: standby
       PGVISOR_PEERS: http://pgvisor-node1:8080,http://pgvisor-node2:8080,http://pgvisor-node3:8080
-      S3_ENDPOINT: http://minio:9000
-      S3_BUCKET: pgvisor-backups
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
+      PGVISOR_S3_ENDPOINT: http://minio:9000
+      PGVISOR_S3_BUCKET: pgvisor-backups
+      PGVISOR_S3_ACCESS_KEY: minioadmin
+      PGVISOR_S3_SECRET_KEY: minioadmin
       PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       PGVISOR_API_SESSION_SECRET: ${PGVISOR_API_SESSION_SECRET:-pgvisor-dev-api-session-secret}
       PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}
@@ -150,10 +150,10 @@ services:
       PGVISOR_NODE_ID: 3
       PGVISOR_ROLE: standby
       PGVISOR_PEERS: http://pgvisor-node1:8080,http://pgvisor-node2:8080,http://pgvisor-node3:8080
-      S3_ENDPOINT: http://minio:9000
-      S3_BUCKET: pgvisor-backups
-      S3_ACCESS_KEY: minioadmin
-      S3_SECRET_KEY: minioadmin
+      PGVISOR_S3_ENDPOINT: http://minio:9000
+      PGVISOR_S3_BUCKET: pgvisor-backups
+      PGVISOR_S3_ACCESS_KEY: minioadmin
+      PGVISOR_S3_SECRET_KEY: minioadmin
       PGVISOR_CLUSTER_SECRET: ${PGVISOR_CLUSTER_SECRET:-}
       PGVISOR_API_SESSION_SECRET: ${PGVISOR_API_SESSION_SECRET:-pgvisor-dev-api-session-secret}
       PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}

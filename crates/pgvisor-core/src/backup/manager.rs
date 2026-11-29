@@ -89,22 +89,16 @@ impl BackupScheduleConfig {
     pub fn from_env() -> Self {
         let mut cfg = Self::default();
 
-        if let Ok(v) =
-            std::env::var("S3_ENDPOINT").or_else(|_| std::env::var("PGVISOR_S3_ENDPOINT"))
-        {
+        if let Ok(v) = std::env::var("PGVISOR_S3_ENDPOINT") {
             cfg.minio_endpoint = v;
         }
-        if let Ok(v) = std::env::var("S3_BUCKET").or_else(|_| std::env::var("PGVISOR_S3_BUCKET")) {
+        if let Ok(v) = std::env::var("PGVISOR_S3_BUCKET") {
             cfg.minio_bucket = v;
         }
-        if let Ok(v) =
-            std::env::var("S3_ACCESS_KEY").or_else(|_| std::env::var("PGVISOR_S3_ACCESS_KEY"))
-        {
+        if let Ok(v) = std::env::var("PGVISOR_S3_ACCESS_KEY") {
             cfg.access_key = v;
         }
-        if let Ok(v) =
-            std::env::var("S3_SECRET_KEY").or_else(|_| std::env::var("PGVISOR_S3_SECRET_KEY"))
-        {
+        if let Ok(v) = std::env::var("PGVISOR_S3_SECRET_KEY") {
             cfg.secret_key = v;
         }
 
@@ -118,7 +112,6 @@ impl BackupScheduleConfig {
 
         if let Ok(v) = std::env::var("PGVISOR_BACKUP_RETENTION_DAYS")
             .or_else(|_| std::env::var("BACKUP_RETENTION_DAYS"))
-            .or_else(|_| std::env::var("S3_RETENTION_DAYS"))
         {
             if let Ok(days) = v.parse::<u32>() {
                 cfg.retention_days = days;
@@ -804,6 +797,10 @@ mod tests {
 
     #[test]
     fn test_backup_schedule_from_env() {
+        std::env::set_var("PGVISOR_S3_ENDPOINT", "http://s3.internal:9000");
+        std::env::set_var("PGVISOR_S3_BUCKET", "custom-bucket");
+        std::env::set_var("PGVISOR_S3_ACCESS_KEY", "key-id");
+        std::env::set_var("PGVISOR_S3_SECRET_KEY", "secret-val");
         std::env::set_var("PGVISOR_BACKUP_KEEP_COUNT", "15");
         std::env::set_var("PGVISOR_BACKUP_RETENTION_DAYS", "14");
         std::env::set_var("PGVISOR_BACKUP_FULL_CRON", "30 2 * * *");
@@ -811,12 +808,20 @@ mod tests {
         std::env::set_var("PGVISOR_BACKUP_CRON_ENABLED", "false");
 
         let config = BackupScheduleConfig::from_env();
+        assert_eq!(config.minio_endpoint, "http://s3.internal:9000");
+        assert_eq!(config.minio_bucket, "custom-bucket");
+        assert_eq!(config.access_key, "key-id");
+        assert_eq!(config.secret_key, "secret-val");
         assert_eq!(config.keep_count, Some(15));
         assert_eq!(config.retention_days, 14);
         assert_eq!(config.full_backup_cron, "30 2 * * *");
         assert_eq!(config.incremental_backup_cron, "*/30 * * * *");
         assert!(!config.cron_enabled);
 
+        std::env::remove_var("PGVISOR_S3_ENDPOINT");
+        std::env::remove_var("PGVISOR_S3_BUCKET");
+        std::env::remove_var("PGVISOR_S3_ACCESS_KEY");
+        std::env::remove_var("PGVISOR_S3_SECRET_KEY");
         std::env::remove_var("PGVISOR_BACKUP_KEEP_COUNT");
         std::env::remove_var("PGVISOR_BACKUP_RETENTION_DAYS");
         std::env::remove_var("PGVISOR_BACKUP_FULL_CRON");

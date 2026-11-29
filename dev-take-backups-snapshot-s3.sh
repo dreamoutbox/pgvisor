@@ -15,8 +15,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/scripts/lib/s3-common.sh"
 
 TARGET_DIR="${SNAPSHOT_DIR:-${SCRIPT_DIR}/debug-s3-bucket-snapshot}"
-TARGET_BUCKET="${S3_BUCKET}"
-TARGET_ENDPOINT="${S3_ENDPOINT}"
+TARGET_BUCKET="${PGVISOR_S3_BUCKET}"
+TARGET_ENDPOINT="${PGVISOR_S3_ENDPOINT}"
 
 usage() {
     cat << EOF
@@ -26,8 +26,8 @@ Dumps all objects from the S3 backups bucket to a local directory.
 
 Options:
   -d, --dir=DIR        Destination directory (default: ./debug-s3-bucket-snapshot)
-  -b, --bucket=BUCKET  Target S3 bucket name (default: ${S3_BUCKET})
-  -e, --endpoint=URL   S3 endpoint URL (default: ${S3_ENDPOINT})
+  -b, --bucket=BUCKET  Target S3 bucket name (default: ${PGVISOR_S3_BUCKET})
+  -e, --endpoint=URL   S3 endpoint URL (default: ${PGVISOR_S3_ENDPOINT})
   -h, --help           Show this help message
 
 Example usage:
@@ -75,22 +75,22 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-S3_ENDPOINT="${TARGET_ENDPOINT}"
-S3_BUCKET="${TARGET_BUCKET}"
+PGVISOR_S3_ENDPOINT="${TARGET_ENDPOINT}"
+PGVISOR_S3_BUCKET="${TARGET_BUCKET}"
 
-echo "Connecting to S3 at ${S3_ENDPOINT} (bucket: ${S3_BUCKET})..."
-s3_ensure_bucket_exists "${S3_BUCKET}"
+echo "Connecting to S3 at ${PGVISOR_S3_ENDPOINT} (bucket: ${PGVISOR_S3_BUCKET})..."
+s3_ensure_bucket_exists "${PGVISOR_S3_BUCKET}"
 
 # Collect list of all keys in the bucket
-KEYS=$(s3_list_all_keys "${S3_BUCKET}")
+KEYS=$(s3_list_all_keys "${PGVISOR_S3_BUCKET}")
 if [ -z "${KEYS}" ]; then
-    echo "S3 bucket '${S3_BUCKET}' is empty. Nothing to export."
+    echo "S3 bucket '${PGVISOR_S3_BUCKET}' is empty. Nothing to export."
     mkdir -p "${TARGET_DIR}"
     exit 0
 fi
 
 KEY_COUNT=$(echo "${KEYS}" | wc -l)
-echo "Found ${KEY_COUNT} object(s) in bucket '${S3_BUCKET}'."
+echo "Found ${KEY_COUNT} object(s) in bucket '${PGVISOR_S3_BUCKET}'."
 
 # Prepare clean target directory
 TMP_DIR="${TARGET_DIR}.tmp.$$"
@@ -102,7 +102,7 @@ while IFS= read -r key; do
     if [ -n "${key}" ]; then
         dest_file="${TMP_DIR}/${key}"
         mkdir -p "$(dirname "${dest_file}")"
-        s3_download_object "${key}" "${dest_file}" "${S3_BUCKET}"
+        s3_download_object "${key}" "${dest_file}" "${PGVISOR_S3_BUCKET}"
         count=$((count + 1))
         echo "[${count}/${KEY_COUNT}] Downloaded: ${key}"
     fi
@@ -112,5 +112,5 @@ done <<< "${KEYS}"
 rm -rf "${TARGET_DIR}"
 mv "${TMP_DIR}" "${TARGET_DIR}"
 
-echo "Successfully exported ${count} object(s) from S3 bucket '${S3_BUCKET}' to '${TARGET_DIR}'."
+echo "Successfully exported ${count} object(s) from S3 bucket '${PGVISOR_S3_BUCKET}' to '${TARGET_DIR}'."
 

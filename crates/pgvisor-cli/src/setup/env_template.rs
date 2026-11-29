@@ -11,10 +11,10 @@ use crate::setup::setup_options::SetupOptions;
 const INIT_S3_BUCKET_SH: &str = r#"#!/usr/bin/env sh
 set -eu
 
-ENDPOINT="${S3_ENDPOINT:-http://rustfs:9000}"
-BUCKET="${S3_BUCKET:-pgvisor-backups}"
-ACCESS_KEY="${S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-}}"
-SECRET_KEY="${S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-}}"
+ENDPOINT="${PGVISOR_S3_ENDPOINT:-http://rustfs:9000}"
+BUCKET="${PGVISOR_S3_BUCKET:-pgvisor-backups}"
+ACCESS_KEY="${PGVISOR_S3_ACCESS_KEY:-${RUSTFS_ACCESS_KEY:-}}"
+SECRET_KEY="${PGVISOR_S3_SECRET_KEY:-${RUSTFS_SECRET_KEY:-}}"
 REGION="${S3_REGION:-us-east-1}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-30}"
 
@@ -82,11 +82,11 @@ impl EnvTemplate {
         let _ = writeln!(out, "PGVISOR_API_SESSION_SECRET={}", secrets.api_session_secret);
         let _ = writeln!(out, "PGVISOR_TLS_ENABLED={tls_flag}");
         let _ = writeln!(out, "PGVISOR_TLS_REQUIRED={tls_flag}");
-        let _ = writeln!(out, "S3_ENDPOINT={}", options.s3_endpoint);
-        let _ = writeln!(out, "S3_BUCKET={}", options.s3_bucket);
+        let _ = writeln!(out, "PGVISOR_S3_ENDPOINT={}", options.s3_endpoint);
+        let _ = writeln!(out, "PGVISOR_S3_BUCKET={}", options.s3_bucket);
         let _ = writeln!(out, "S3_REGION={}", options.s3_region);
-        let _ = writeln!(out, "S3_ACCESS_KEY={s3_access}");
-        let _ = writeln!(out, "S3_SECRET_KEY={s3_secret}");
+        let _ = writeln!(out, "PGVISOR_S3_ACCESS_KEY={s3_access}");
+        let _ = writeln!(out, "PGVISOR_S3_SECRET_KEY={s3_secret}");
         if options.s3_mode == S3Mode::Bundled {
             let _ = writeln!(out, "S3_API_PORT={}", options.s3_api_port);
             let _ = writeln!(out, "S3_CONSOLE_PORT={}", options.s3_console_port);

@@ -7,8 +7,8 @@ pub struct GeneratedSecrets {
     pub cluster_secret: String,
     /// Dashboard/API session signing secret (`PGVISOR_API_SESSION_SECRET`).
     pub api_session_secret: String,
-    /// Bundled RustFS access key (`S3_ACCESS_KEY`), if generated.
+    /// Bundled RustFS access key (`PGVISOR_S3_ACCESS_KEY`), if generated.
     pub s3_access_key: String,
-    /// Bundled RustFS secret key (`S3_SECRET_KEY`), if generated.
+    /// Bundled RustFS secret key (`PGVISOR_S3_SECRET_KEY`), if generated.
     pub s3_secret_key: String,
 }

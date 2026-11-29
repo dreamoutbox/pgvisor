@@ -59,10 +59,10 @@ Cluster configuration is managed via environment variables (see `docker-compose.
 | `PGVISOR_SIDECAR_BACKUP_CRON` | Enable automated backup CRON scheduling in sidecar | Enabled when `cron_enabled` is true unless `false`/`0`/`no` |
 | `PGVISOR_DASHBOARD_ALLOW_MUTATIONS` | Allow SQL mutations in `/api/sql` (`false` enforces read-only guard) | `true` |
 | `PRIMARY_CONNINFO` | Connection string to leader (standby nodes only) | None |
-| `S3_ENDPOINT` / `PGVISOR_S3_ENDPOINT` | S3-compatible object storage endpoint | `http://minio:9000` |
-| `S3_BUCKET` / `PGVISOR_S3_BUCKET` | Backup bucket name | `pgvisor-backups` |
-| `S3_ACCESS_KEY` | Storage access key | `minioadmin` |
-| `S3_SECRET_KEY` | Storage secret key | `minioadmin` |
+| `PGVISOR_S3_ENDPOINT` / `PGVISOR_S3_ENDPOINT` | S3-compatible object storage endpoint | `http://minio:9000` |
+| `PGVISOR_S3_BUCKET` / `PGVISOR_S3_BUCKET` | Backup bucket name | `pgvisor-backups` |
+| `PGVISOR_S3_ACCESS_KEY` | Storage access key | `minioadmin` |
+| `PGVISOR_S3_SECRET_KEY` | Storage secret key | `minioadmin` |
 | `PGPORT` | PostgreSQL port | `5432` |
 | `PGDATA` | PostgreSQL data directory | `/var/lib/postgresql/data` |
 | `RUST_LOG` | Logging verbosity (`error`, `warn`, `info`, `debug`) | `info` |

@@ -16,11 +16,9 @@ pub struct ClientDashboardState {
 impl ClientDashboardState {
     /// Creates [`ClientDashboardState`] connected to `sidecar_client`.
     pub fn new(sidecar_client: Arc<SidecarClient>, cluster_id: impl Into<String>) -> Self {
-        let storage_endpoint = std::env::var("S3_ENDPOINT")
-            .or_else(|_| std::env::var("PGVISOR_S3_ENDPOINT"))
+        let storage_endpoint = std::env::var("PGVISOR_S3_ENDPOINT")
             .unwrap_or_else(|_| "http://minio:9000".to_string());
-        let storage_bucket = std::env::var("S3_BUCKET")
-            .or_else(|_| std::env::var("PGVISOR_S3_BUCKET"))
+        let storage_bucket = std::env::var("PGVISOR_S3_BUCKET")
             .unwrap_or_else(|_| "pgvisor-backups".to_string());
         let retention_days = std::env::var("PGVISOR_BACKUP_RETENTION_DAYS")
             .or_else(|_| std::env::var("BACKUP_RETENTION_DAYS"))
