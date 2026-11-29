@@ -10,16 +10,16 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 1: Timeline-aware WAL segment parsing & safe retention pruning [STATUS: TODO]
+### Phase 1: Timeline-aware WAL segment parsing & safe retention pruning [STATUS: DONE]
 - Goal: Prevent `BackupManager::prune_retention` from deleting `.history` files or WAL segments needed across timeline boundaries.
 - Tasks:
-  - [ ] Create `crates/pgvisor-core/src/backup/wal_segment_name.rs` defining `WalSegmentName { timeline: u32, log_id: u32, seg_id: u32 }` with `parse(&str) -> Option<Self>` matching strict 24-hex-character PostgreSQL WAL segment filenames.
-  - [ ] Export `WalSegmentName` from `crates/pgvisor-core/src/backup/mod.rs`.
-  - [ ] Update `BackupManager::prune_retention` in `crates/pgvisor-core/src/backup/manager.rs` to:
+  - [x] Create `crates/pgvisor-core/src/backup/wal_segment_name.rs` defining `WalSegmentName { timeline: u32, log_id: u32, seg_id: u32 }` with `parse(&str) -> Option<Self>` matching strict 24-hex-character PostgreSQL WAL segment filenames.
+  - [x] Export `WalSegmentName` from `crates/pgvisor-core/src/backup/mod.rs`.
+  - [x] Update `BackupManager::prune_retention` in `crates/pgvisor-core/src/backup/manager.rs` to:
     - Skip any object under `clusters/<cluster_id>/wal/` that does not parse as a `WalSegmentName` (preserving `.history`, `.backup`, and `.partial` files).
     - Parse `oldest_retained.start_wal` into `WalSegmentName`; if parsing fails, log a warning and skip WAL pruning rather than deleting blindly.
     - Delete a WAL segment `seg` only when `(seg.log_id, seg.seg_id) < (cutoff.log_id, cutoff.seg_id)` and `seg.timeline <= cutoff.timeline` (and never delete segments on a timeline referenced by a retained snapshot whose `start_wal` is at or before `seg`).
-  - [ ] Add unit tests in `crates/pgvisor-core/src/backup/wal_segment_name_test.rs` and `crates/pgvisor-core/src/backup/manager.rs` tests covering multi-timeline WAL segments (`00000001...`, `00000002...`), `.history` preservation, and invalid `start_wal` fallback.
+  - [x] Add unit tests in `crates/pgvisor-core/src/backup/wal_segment_name_test.rs` and `crates/pgvisor-core/src/backup/manager.rs` tests covering multi-timeline WAL segments (`00000001...`, `00000002...`), `.history` preservation, and invalid `start_wal` fallback.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast -p pgvisor-core` passes with new multi-timeline pruning tests green.
 
 ---

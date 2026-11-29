@@ -5,7 +5,9 @@ use std::path::Path;
 use thiserror::Error;
 use tokio::fs::{self, File};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tracing::{debug, info};
+use tracing::{debug, info, warn};
+
+use super::wal_segment_name::WalSegmentName;
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -462,14 +464,46 @@ impl BackupManager {
         snapshots.retain(|s| !to_delete_ids.contains(&s.snapshot_id));
 
         if let Some(oldest_retained) = snapshots.first() {
-            let wal_prefix = self.wal_prefix();
-            if let Ok(wal_entries) = self.operator.list(&wal_prefix).await {
-                for wal_entry in wal_entries {
-                    let wal_file = wal_entry.name();
-                    if wal_file < oldest_retained.start_wal.as_str() {
-                        let _ = self.operator.delete(wal_entry.path()).await;
-                        debug!(wal_file, "Pruned obsolete WAL segment");
+            match WalSegmentName::parse(&oldest_retained.start_wal) {
+                Some(oldest_cutoff) => {
+                    let mut retained_by_timeline: std::collections::HashMap<u32, (u32, u32)> =
+                        std::collections::HashMap::new();
+                    for snap in &snapshots {
+                        if let Some(parsed) = WalSegmentName::parse(&snap.start_wal) {
+                            let pos = parsed.lsn_position();
+                            retained_by_timeline
+                                .entry(parsed.timeline)
+                                .and_modify(|min_pos| {
+                                    if pos < *min_pos {
+                                        *min_pos = pos;
+                                    }
+                                })
+                                .or_insert(pos);
+                        }
                     }
+
+                    let wal_prefix = self.wal_prefix();
+                    if let Ok(wal_entries) = self.operator.list(&wal_prefix).await {
+                        for wal_entry in wal_entries {
+                            let wal_file = wal_entry.name();
+                            // Preserve non-WAL archive files (.history, .backup, .partial).
+                            let Some(segment) = WalSegmentName::parse(wal_file) else {
+                                continue;
+                            };
+                            if segment.is_obsolete(oldest_cutoff, &retained_by_timeline) {
+                                // Best-effort delete of obsolete WAL segment; retried on future retention runs.
+                                let _ = self.operator.delete(wal_entry.path()).await;
+                                debug!(wal_file, "Pruned obsolete WAL segment");
+                            }
+                        }
+                    }
+                }
+                None => {
+                    warn!(
+                        snapshot_id = %oldest_retained.snapshot_id,
+                        start_wal = %oldest_retained.start_wal,
+                        "Skipping WAL pruning: oldest retained snapshot has non-standard start_wal"
+                    );
                 }
             }
         }
@@ -839,5 +873,60 @@ mod tests {
         let json_none = serde_json::to_string(&meta_none).unwrap();
         assert!(!json_none.contains("last_transaction_time"));
         assert!(!json_none.contains("last_transaction_xid"));
+    }
+
+    #[tokio::test]
+    async fn test_prune_retention_preserves_history_and_handles_timelines() {
+        let dir = tempdir().unwrap();
+        let mut builder = Fs::default();
+        builder = builder.root(dir.path().to_str().unwrap());
+        let op = Operator::new(builder).unwrap().finish();
+
+        let manager = BackupManager::new("timeline_cluster", op.clone());
+        let src_dir = tempdir().unwrap();
+
+        let wal_files = [
+            "000000010000000000000001", // older timeline, lower LSN -> pruned
+            "000000010000000000000006", // older timeline, higher LSN -> preserved
+            "00000002.history",         // history file -> preserved
+            "000000020000000000000004", // same timeline, lower LSN -> pruned
+            "000000020000000000000005", // same timeline, equal to cutoff -> preserved
+            "000000030000000000000002", // newer timeline, lower LSN -> preserved
+        ];
+
+        for name in wal_files {
+            let path = src_dir.path().join(name);
+            fs::write(&path, b"wal-bytes").await.unwrap();
+            manager.archive_wal(&path, name).await.unwrap();
+        }
+
+        let old_snap = BasebackupMeta::new(
+            "snap-old",
+            Utc::now() - chrono::Duration::days(10),
+            BackupType::Full,
+            "000000010000000000000001",
+            100,
+        );
+        let retained_snap = BasebackupMeta::new(
+            "snap-new",
+            Utc::now() - chrono::Duration::hours(1),
+            BackupType::Full,
+            "000000020000000000000005",
+            100,
+        );
+
+        manager.save_basebackup(&old_snap, vec![1]).await.unwrap();
+        manager.save_basebackup(&retained_snap, vec![2]).await.unwrap();
+
+        let pruned = manager.prune_retention(Some(1), None).await.unwrap();
+        assert_eq!(pruned, 1);
+
+        let wal_prefix = "clusters/timeline_cluster/wal/";
+        assert!(!op.exists(&format!("{wal_prefix}000000010000000000000001")).await.unwrap());
+        assert!(!op.exists(&format!("{wal_prefix}000000020000000000000004")).await.unwrap());
+        assert!(op.exists(&format!("{wal_prefix}000000010000000000000006")).await.unwrap());
+        assert!(op.exists(&format!("{wal_prefix}00000002.history")).await.unwrap());
+        assert!(op.exists(&format!("{wal_prefix}000000020000000000000005")).await.unwrap());
+        assert!(op.exists(&format!("{wal_prefix}000000030000000000000002")).await.unwrap());
     }
 }
