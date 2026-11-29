@@ -1581,30 +1581,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pgvisor-proxy"
-version = "1.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "bytes",
- "pgvisor-core",
- "pgwire",
- "reqwest",
- "rustls",
- "rustls-pemfile",
- "rustls-pki-types",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.20",
- "tokio",
- "tokio-rustls",
- "tokio-util",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "pgvisor-sidecar"
 version = "1.1.0"
 dependencies = [
@@ -2030,15 +2006,6 @@ dependencies = [
  "rustls-webpki",
  "subtle",
  "zeroize",
-]
-
-[[package]]
-name = "rustls-pemfile"
-version = "2.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dce314e5fee3f39953d46bb63bb8a46d40c2f8fb7cc5a3b6cab2bde9721d6e50"
-dependencies = [
- "rustls-pki-types",
 ]
 
 [[package]]

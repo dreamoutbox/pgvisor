@@ -12,14 +12,14 @@
 
 ---
 
-### Phase 1: Create branch and retire `pgvisor-proxy` crate [STATUS: TODO]
+### Phase 1: Create branch and retire `pgvisor-proxy` crate [STATUS: DONE]
 - Goal: Isolate `pgvisor-proxy` in `./trash/` so the Rust workspace and Docker image build cleanly without it.
 - Tasks:
-  - [ ] Create and check out git branch `experimental/use-pgdog`.
-  - [ ] Move `crates/pgvisor-proxy` to `trash/pgvisor-proxy`.
-  - [ ] Remove `"crates/pgvisor-proxy"` from workspace `members` in `Cargo.toml` and add `"trash"` to workspace `exclude` (plus add `trash/` to `.dockerignore`).
-  - [ ] Remove `-p pgvisor-proxy` and `COPY --from=builder .../pgvisor-proxy` from `Dockerfile`.
-  - [ ] Check `crates/pgvisor-core/src/protocol/tracker.rs` for unused proxy-only code (keep `protocol/message.rs` and `pgwire` since `pgvisor-core::pg_client` and `pgvisor-sidecar` still use them).
+  - [x] Create and check out git branch `experimental/use-pgdog`.
+  - [x] Move `crates/pgvisor-proxy` to `trash/pgvisor-proxy`.
+  - [x] Remove `"crates/pgvisor-proxy"` from workspace `members` in `Cargo.toml` and add `"trash"` to workspace `exclude` (plus add `trash/` to `.dockerignore`).
+  - [x] Remove `-p pgvisor-proxy` and `COPY --from=builder .../pgvisor-proxy` from `Dockerfile`.
+  - [x] Check `crates/pgvisor-core/src/protocol/tracker.rs` for unused proxy-only code (keep `protocol/message.rs` and `pgwire` since `pgvisor-core::pg_client` and `pgvisor-sidecar` still use them).
 - Done when: `cargo nextest run --test-threads 1 --fail-fast` passes and `./dev-docker-build-image.sh` builds `dreamoutbox/pgvisor:latest` without `pgvisor-proxy`.
 
 ### Phase 2: Add PgDog config and wire root `docker-compose.yml` [STATUS: TODO]

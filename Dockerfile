@@ -26,7 +26,6 @@ COPY crates/ crates/
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     cargo build --release \
-        -p pgvisor-proxy \
         -p pgvisor-sidecar \
         -p pgvisor-dashboard
 
@@ -43,7 +42,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copy compiled PgVisor binaries
 COPY --from=builder /app/target/release/pgvisor-sidecar /usr/local/bin/
-COPY --from=builder /app/target/release/pgvisor-proxy /usr/local/bin/
 COPY --from=builder /app/target/release/pgvisor-dashboard /usr/local/bin/
 
 USER postgres
