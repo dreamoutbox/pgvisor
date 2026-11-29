@@ -16,6 +16,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROXY_HOST="${PGVISOR_HOST:-127.0.0.1}"
 PROXY_PORT="${PGVISOR_PORT:-5432}"
 PGUSER="${PGUSER:-postgres}"
+PGPASSWORD="${PGPASSWORD:-${POSTGRES_PASSWORD:-postgres}}"
 PGDATABASE="${PGDATABASE:-postgres}"
 NODE_CONTAINER="${PGVISOR_NODE_CONTAINER:-pgvisor-node1}"
 OUT_DIR="${PGVISOR_DEBUG_DIR:-${SCRIPT_DIR}/debug}"
@@ -93,7 +94,7 @@ run_psql_query() {
 
     if command -v psql &> /dev/null; then
         # shellcheck disable=SC2086
-        if output=$(PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U "${PGUSER}" -d "${PGDATABASE}" ${extra_flags} -c "${query}" 2>&1); then
+        if output=$(PGPASSWORD="${PGPASSWORD}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U "${PGUSER}" -d "${PGDATABASE}" ${extra_flags} -c "${query}" 2>&1); then
             echo "${output}"
             return 0
         fi
@@ -102,7 +103,7 @@ run_psql_query() {
     # Fallback to docker exec if local psql connection fails or is unavailable
     if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${NODE_CONTAINER}$"; then
         # shellcheck disable=SC2086
-        if output=$(docker exec -i "${NODE_CONTAINER}" psql -h 127.0.0.1 -U "${PGUSER}" -d "${PGDATABASE}" ${extra_flags} -c "${query}" 2>&1); then
+        if output=$(docker exec -i -e PGPASSWORD="${PGPASSWORD}" "${NODE_CONTAINER}" psql -h 127.0.0.1 -U "${PGUSER}" -d "${PGDATABASE}" ${extra_flags} -c "${query}" 2>&1); then
             echo "${output}"
             return 0
         fi

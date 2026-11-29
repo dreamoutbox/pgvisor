@@ -132,7 +132,7 @@ run_sql() {
 
     for attempt in 1 2 3; do
         if command -v psql &> /dev/null; then
-            if output=$(PGPASSWORD="" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U "${PGUSER}" -d "${PGDATABASE}" -c "${query}" 2>&1); then
+            if output=$(PGPASSWORD="${API_PASSWORD}" psql -h "${PROXY_HOST}" -p "${PROXY_PORT}" -U "${PGUSER}" -d "${PGDATABASE}" -c "${query}" 2>&1); then
                 echo "${output}"
                 return 0
             fi
@@ -140,7 +140,7 @@ run_sql() {
 
         # Fallback to docker exec if local psql connection fails or is unavailable
         if docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${NODE_CONTAINER}$"; then
-            if output=$(docker exec -i "${NODE_CONTAINER}" psql -h 127.0.0.1 -U "${PGUSER}" -d "${PGDATABASE}" -c "${query}" 2>&1); then
+            if output=$(docker exec -i -e PGPASSWORD="${API_PASSWORD}" "${NODE_CONTAINER}" psql -h 127.0.0.1 -U "${PGUSER}" -d "${PGDATABASE}" -c "${query}" 2>&1); then
                 echo "${output}"
                 return 0
             fi
