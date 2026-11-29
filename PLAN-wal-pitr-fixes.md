@@ -43,15 +43,15 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 3: Fix `RecoveryTarget::Latest` archive recovery (`recovery.signal`) [STATUS: TODO]
+### Phase 3: Fix `RecoveryTarget::Latest` archive recovery (`recovery.signal`) [STATUS: DONE]
 - Goal: Ensure `RecoveryTarget::Latest` creates `recovery.signal` and configures PostgreSQL to replay all archived WAL segments through promotion.
 - Tasks:
-  - [ ] Add `pub enable_recovery: bool` (default `false`) to `PostgresConfig` in `crates/pgvisor-sidecar/src/config.rs`.
-  - [ ] Update `ConfigGenerator::write_configs` in `crates/pgvisor-sidecar/src/config.rs` to create `recovery.signal` when `config.enable_recovery || config.recovery_target_time.is_some() || config.recovery_target_xid.is_some()`.
-  - [ ] Update `ConfigGenerator::write_postgresql_conf` to write `recovery_target_timeline = 'latest'` when `config.enable_recovery` is true and neither `recovery_target_time` nor `recovery_target_xid` is set.
-  - [ ] Update `PostgresSupervisor::generate_staging_config` in `crates/pgvisor-sidecar/src/supervisor.rs` to set `staging_config.enable_recovery = true` for all `RecoveryTarget` variants (`Time`, `Xid`, `Latest`).
-  - [ ] Update `PostgresSupervisor::restore_from_snapshot` to clear `enable_recovery = false`, `recovery_target_xid = None`, and `recovery_target_inclusive = None` on `prod_config` before restarting production PostgreSQL.
-  - [ ] Add unit tests in `crates/pgvisor-sidecar/src/config.rs` and `crates/pgvisor-sidecar/src/supervisor.rs` verifying `RecoveryTarget::Latest` creates `recovery.signal`, writes `restore_command`, `recovery_target_timeline = 'latest'`, and `recovery_target_action = 'promote'`, and cleans recovery fields on production restart.
+  - [x] Add `pub enable_recovery: bool` (default `false`) to `PostgresConfig` in `crates/pgvisor-sidecar/src/config.rs`.
+  - [x] Update `ConfigGenerator::write_configs` in `crates/pgvisor-sidecar/src/config.rs` to create `recovery.signal` when `config.enable_recovery || config.recovery_target_time.is_some() || config.recovery_target_xid.is_some()`.
+  - [x] Update `ConfigGenerator::write_postgresql_conf` to write `recovery_target_timeline = 'latest'` when `config.enable_recovery` is true and neither `recovery_target_time` nor `recovery_target_xid` is set.
+  - [x] Update `PostgresSupervisor::generate_staging_config` in `crates/pgvisor-sidecar/src/supervisor.rs` to set `staging_config.enable_recovery = true` for all `RecoveryTarget` variants (`Time`, `Xid`, `Latest`).
+  - [x] Update `PostgresSupervisor::restore_from_snapshot` to clear `enable_recovery = false`, `recovery_target_xid = None`, and `recovery_target_inclusive = None` on `prod_config` before restarting production PostgreSQL.
+  - [x] Add unit tests in `crates/pgvisor-sidecar/src/config.rs` and `crates/pgvisor-sidecar/src/supervisor.rs` verifying `RecoveryTarget::Latest` creates `recovery.signal`, writes `restore_command`, `recovery_target_timeline = 'latest'`, and `recovery_target_action = 'promote'`, and cleans recovery fields on production restart.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast -p pgvisor-sidecar` passes with new `RecoveryTarget::Latest` unit tests green.
 
 ---

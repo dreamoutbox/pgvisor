@@ -55,9 +55,9 @@ async fn main() -> Result<()> {
         return run_restore_wal(&args[2], &args[3]).await;
     }
 
-    let log_buffer = Arc::new(std::sync::RwLock::new(std::collections::VecDeque::with_capacity(
-        supervisor::MAX_LOG_ENTRIES,
-    )));
+    let log_buffer = Arc::new(std::sync::RwLock::new(
+        std::collections::VecDeque::with_capacity(supervisor::MAX_LOG_ENTRIES),
+    ));
 
     let capture_layer = SidecarLogCaptureLayer::new(Arc::clone(&log_buffer));
     let fmt_layer = tracing_subscriber::fmt::layer().with_ansi(false);
@@ -230,26 +230,28 @@ async fn main() -> Result<()> {
     }
 
     let mut role = role;
-    let should_start_postgres =
-        if role == "leader" && init_outcome == InitOutcome::AlreadyInitialized && !peers.is_empty() {
-            if let Some(active_leader_id) =
-                detect_active_peer_leader(&peers, node_id, cluster_secret.as_deref()).await
-            {
-                warn!(
+    let should_start_postgres = if role == "leader"
+        && init_outcome == InitOutcome::AlreadyInitialized
+        && !peers.is_empty()
+    {
+        if let Some(active_leader_id) =
+            detect_active_peer_leader(&peers, node_id, cluster_secret.as_deref()).await
+        {
+            warn!(
                     node_id,
                     active_leader_id,
                     "Detected an active cluster leader on restart; starting fenced to prevent split-brain"
                 );
-                role = "fenced".to_string();
-                // Mark supervisor status Fenced and ensure no stale Postgres instance runs.
-                let _ = supervisor.fence().await;
-                false
-            } else {
-                true
-            }
+            role = "fenced".to_string();
+            // Mark supervisor status Fenced and ensure no stale Postgres instance runs.
+            let _ = supervisor.fence().await;
+            false
         } else {
             true
-        };
+        }
+    } else {
+        true
+    };
 
     let pg_addr = format!("127.0.0.1:{port}");
     if should_start_postgres {
@@ -259,10 +261,18 @@ async fn main() -> Result<()> {
             if let Ok(pg_password) = env::var("POSTGRES_PASSWORD") {
                 if !pg_password.is_empty() {
                     if let Err(e) = supervisor.wait_ready(port, 60).await {
-                        warn!(?e, "PostgreSQL did not become ready before superuser password bootstrap");
+                        warn!(
+                            ?e,
+                            "PostgreSQL did not become ready before superuser password bootstrap"
+                        );
                     } else {
-                        bootstrap_superuser_password(&pg_addr, &superuser, &pg_password, init_outcome)
-                            .await;
+                        bootstrap_superuser_password(
+                            &pg_addr,
+                            &superuser,
+                            &pg_password,
+                            init_outcome,
+                        )
+                        .await;
                     }
                 }
             }
@@ -288,7 +298,10 @@ async fn main() -> Result<()> {
     let audit_loader = Arc::clone(&audit_log);
     tokio::spawn(async move {
         match audit_loader.load_from_storage().await {
-            Ok(count) => info!(count, "Restored historical audit log events from S3 storage"),
+            Ok(count) => info!(
+                count,
+                "Restored historical audit log events from S3 storage"
+            ),
             Err(e) => warn!(?e, "Could not restore audit logs from S3"),
         }
     });
@@ -329,7 +342,10 @@ async fn main() -> Result<()> {
         control_state
             .record_event(
                 "election_result",
-                format!("Node {} started fenced due to active cluster leader", node_id),
+                format!(
+                    "Node {} started fenced due to active cluster leader",
+                    node_id
+                ),
             )
             .await;
     } else {
@@ -375,7 +391,8 @@ async fn main() -> Result<()> {
     let control_app = build_control_router(control_state.clone());
     spawn_control_server(control_addr, control_app);
 
-    // Launch election monitor immediately alongside control server so startup roles cannot race.
+    // Launch election monitor immediately alongside control server
+    // so startup roles cannot race.
     spawn_election_monitor(control_state, peers);
 
     api::spawn_metrics_sampler(api_state.clone());
@@ -494,9 +511,12 @@ async fn bootstrap_superuser_password(
 
     let escaped_pw = password.replace('\'', "''");
     let alter_sql = format!("ALTER USER \"{escaped_role}\" WITH PASSWORD '{escaped_pw}'");
-    match PgConnection::query_simple(pg_addr, Some(superuser), Some("postgres"), &alter_sql, 1).await
+    match PgConnection::query_simple(pg_addr, Some(superuser), Some("postgres"), &alter_sql, 1)
+        .await
     {
-        Ok(_) => info!(%superuser, "Bootstrapped PostgreSQL superuser password from POSTGRES_PASSWORD"),
+        Ok(_) => {
+            info!(%superuser, "Bootstrapped PostgreSQL superuser password from POSTGRES_PASSWORD")
+        }
         Err(e) => warn!(?e, %superuser, "Failed to set PostgreSQL superuser password"),
     }
 }

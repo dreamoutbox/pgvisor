@@ -92,6 +92,8 @@ pub struct PostgresConfig {
     pub archive_command: Option<String>,
     pub restore_command: Option<String>,
     pub primary_conninfo: Option<String>,
+    /// Forces `recovery.signal` creation for archive recovery (e.g. `RecoveryTarget::Latest`).
+    pub enable_recovery: bool,
     pub recovery_target_time: Option<String>,
     pub recovery_target_xid: Option<String>,
     pub recovery_target_inclusive: Option<bool>,
@@ -112,6 +114,7 @@ impl Default for PostgresConfig {
             archive_command: None,
             restore_command: None,
             primary_conninfo: None,
+            enable_recovery: false,
             recovery_target_time: None,
             recovery_target_xid: None,
             recovery_target_inclusive: None,
@@ -144,9 +147,12 @@ impl ConfigGenerator {
         // Targeted recovery indicator file — must be present before Postgres starts recovery.
         // Postgres removes it itself upon successful promote; the sidecar must not race it.
         let recovery_signal = dir.join("recovery.signal");
-        if config.recovery_target_time.is_some() || config.recovery_target_xid.is_some() {
+        if config.enable_recovery
+            || config.recovery_target_time.is_some()
+            || config.recovery_target_xid.is_some()
+        {
             File::create(&recovery_signal)?;
-            info!("Created recovery.signal for targeted PITR recovery");
+            info!("Created recovery.signal for PITR archive recovery");
         } else if recovery_signal.exists() {
             let _ = fs::remove_file(&recovery_signal);
         }
@@ -235,6 +241,8 @@ impl ConfigGenerator {
                 let inc_str = if inclusive { "on" } else { "off" };
                 conf_content.push_str(&format!("recovery_target_inclusive = {inc_str}\n"));
             }
+        } else if config.enable_recovery {
+            conf_content.push_str("recovery_target_timeline = 'latest'\n");
         }
 
         if let Some(target_action) = &config.recovery_target_action {
@@ -378,6 +386,28 @@ mod tests {
         assert!(conf.contains("recovery_target_timeline = 'current'"));
         assert!(conf.contains("recovery_target_inclusive = on"));
         assert!(conf.contains("recovery_target_action = 'promote'"));
+        assert!(dir.path().join("recovery.signal").exists());
+        assert!(!dir.path().join("standby.signal").exists());
+    }
+
+    #[test]
+    fn test_write_pitr_latest_recovery_config() {
+        let dir = tempdir().unwrap();
+        let config = PostgresConfig {
+            port: 5432,
+            enable_recovery: true,
+            restore_command: Some("pgvisor-sidecar restore %f %p".into()),
+            recovery_target_action: Some("promote".into()),
+            ..Default::default()
+        };
+
+        ConfigGenerator::write_configs(dir.path(), &config).unwrap();
+        let conf = fs::read_to_string(dir.path().join("postgresql.conf")).unwrap();
+        assert!(conf.contains("restore_command = 'pgvisor-sidecar restore %f %p'"));
+        assert!(conf.contains("recovery_target_timeline = 'latest'"));
+        assert!(conf.contains("recovery_target_action = 'promote'"));
+        assert!(!conf.contains("recovery_target_time ="));
+        assert!(!conf.contains("recovery_target_xid ="));
         assert!(dir.path().join("recovery.signal").exists());
         assert!(!dir.path().join("standby.signal").exists());
     }

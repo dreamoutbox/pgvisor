@@ -574,6 +574,7 @@ impl PostgresSupervisor {
         staging_config.primary_conninfo = None;
 
         if let Some(target) = recovery_target {
+            staging_config.enable_recovery = true;
             let sidecar_bin = std::env::current_exe()
                 .ok()
                 .and_then(|p| p.to_str().map(String::from))
@@ -926,7 +927,10 @@ impl PostgresSupervisor {
         // 9. Configure and start production Postgres on primary port (e.g. 5432)
         let mut prod_config = config.clone();
         prod_config.primary_conninfo = None;
+        prod_config.enable_recovery = false;
         prod_config.recovery_target_time = None;
+        prod_config.recovery_target_xid = None;
+        prod_config.recovery_target_inclusive = None;
         prod_config.recovery_target_action = None;
 
         self.start(&prod_config).await?;
@@ -1323,9 +1327,25 @@ mod tests {
         );
 
         assert_eq!(staging_xid.port, 5433);
+        assert!(staging_xid.enable_recovery);
         assert_eq!(staging_xid.recovery_target_xid.as_deref(), Some("10050"));
         assert_eq!(staging_xid.recovery_target_inclusive, Some(true));
         assert_eq!(staging_xid.recovery_target_action.as_deref(), Some("promote"));
+
+        // Latest target
+        let latest_target = pgvisor_core::backup::RecoveryTarget::Latest;
+        let staging_latest = PostgresSupervisor::generate_staging_config(
+            &base_config,
+            Some(&latest_target),
+        );
+
+        assert_eq!(staging_latest.port, 5433);
+        assert!(staging_latest.enable_recovery);
+        assert!(staging_latest.primary_conninfo.is_none());
+        assert!(staging_latest.recovery_target_time.is_none());
+        assert!(staging_latest.recovery_target_xid.is_none());
+        assert_eq!(staging_latest.recovery_target_action.as_deref(), Some("promote"));
+        assert!(staging_latest.restore_command.is_some());
     }
 
     #[tokio::test]
