@@ -1,0 +1,4 @@
+[[users]]
+name = "postgres"
+password = "postgres"
+all_databases = true

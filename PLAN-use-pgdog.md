@@ -22,13 +22,13 @@
   - [x] Check `crates/pgvisor-core/src/protocol/tracker.rs` for unused proxy-only code (keep `protocol/message.rs` and `pgwire` since `pgvisor-core::pg_client` and `pgvisor-sidecar` still use them).
 - Done when: `cargo nextest run --test-threads 1 --fail-fast` passes and `./dev-docker-build-image.sh` builds `dreamoutbox/pgvisor:latest` without `pgvisor-proxy`.
 
-### Phase 2: Add PgDog config and wire root `docker-compose.yml` [STATUS: TODO]
+### Phase 2: Add PgDog config and wire root `docker-compose.yml` [STATUS: DONE]
 - Goal: Run upstream `ghcr.io/pgdogdev/pgdog` as the cluster SQL proxy in root `docker-compose.yml`.
 - Tasks:
-  - [ ] Create `pgdog/pgdog.toml` with `port = 5432`, `read_write_split = "include_primary_if_replica_banned"`, `passthrough_auth = "enabled_plain"`, tuned healthcheck/ban timeouts for fast failover, and `[[databases]]` entries for `pgvisor-node1`, `pgvisor-node2`, and `pgvisor-node3` (`name = "postgres"`, `role = "auto"`).
-  - [ ] Create `pgdog/users.toml` with the default `postgres` user entry (`all_databases = true`).
-  - [ ] Replace the `pgvisor-proxy` service definition in `docker-compose.yml` to use `ghcr.io/pgdogdev/pgdog` (pinned image tag), mounting `./pgdog/pgdog.toml:/pgdog/pgdog.toml:ro` and `./pgdog/users.toml:/pgdog/users.toml:ro`, exposing `5432:5432`, and keeping `container_name: pgvisor-proxy` for script/test compatibility.
-  - [ ] Remove unused `proxy_tls_data` volume from non-TLS `docker-compose.yml` if no longer referenced.
+  - [x] Create `pgdog/pgdog.toml` with `port = 5432`, `read_write_split = "include_primary_if_replica_banned"`, `passthrough_auth = "enabled_plain"`, tuned healthcheck/ban timeouts for fast failover, and `[[databases]]` entries for `pgvisor-node1`, `pgvisor-node2`, and `pgvisor-node3` (`name = "postgres"`, `role = "auto"`).
+  - [x] Create `pgdog/users.toml` with the default `postgres` user entry (`all_databases = true`).
+  - [x] Replace the `pgvisor-proxy` service definition in `docker-compose.yml` to use `ghcr.io/pgdogdev/pgdog` (pinned image tag), mounting `./pgdog/pgdog.toml:/pgdog/pgdog.toml:ro` and `./pgdog/users.toml:/pgdog/users.toml:ro`, exposing `5432:5432`, and keeping `container_name: pgvisor-proxy` for script/test compatibility.
+  - [x] Remove unused `proxy_tls_data` volume from non-TLS `docker-compose.yml` if no longer referenced.
 - Done when: `docker compose up -d` starts cleanly; via `localhost:5432`, `SELECT pg_is_in_recovery()` returns `t` (standby), writes (`CREATE TABLE`/`INSERT`) succeed on the leader, and a newly created SQL role can authenticate through PgDog.
 
 ### Phase 3: Migrate TLS configuration and `test-tls.sh` [STATUS: TODO]
