@@ -14,3 +14,11 @@
 - `dev-build-cli.sh` = Dev helper script to compile the `pgvisor` CLI binary (`--release` optional)
 - `dev-run-cli.sh` = Dev wrapper script running `target/<profile>/pgvisor`, invoking `dev-build-cli.sh` if missing
 - `demo-launcher-entrypoint.sh` = Droplet demo launcher installing and invoking pgvisor CLI
+
+### If you want to modify `pgvisor` CLI release targets, CI packaging, or GitHub Release artifacts, then check:
+
+- `.github/workflows/ci.yml` = `build-cli` target matrix (musl, gnu, darwin) and `release` job
+- `scripts/build-cli-release.sh` = Builds and packages `pgvisor-<version>-<target>.tar.gz` + `.sha256`
+- `scripts/install-musl-tools.sh` = Installs `musl-tools` for `x86_64-unknown-linux-musl` on Ubuntu runners
+- `scripts/install-aarch64-gnu-tools.sh` = Installs `gcc-aarch64-linux-gnu` for `aarch64-unknown-linux-gnu` on Ubuntu runners
+- `scripts/generate-cli-checksums.sh` = Generates consolidated `SHA256SUMS` for all packaged release tarballs

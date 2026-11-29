@@ -129,23 +129,39 @@ jobs:
         include:
           - target: x86_64-unknown-linux-musl
             os: ubuntu-latest
-            musl_deps: true
-            linker: ""
+            deps_script: "./scripts/install-musl-tools.sh"
+            musl_linker: ""
+            gnu_linker: ""
             rustflags: ""
           - target: aarch64-unknown-linux-musl
             os: ubuntu-latest
-            musl_deps: false
-            linker: rust-lld
+            deps_script: ""
+            musl_linker: rust-lld
+            gnu_linker: ""
             rustflags: "-C target-feature=+crt-static"
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+            deps_script: ""
+            musl_linker: ""
+            gnu_linker: ""
+            rustflags: ""
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-latest
+            deps_script: "./scripts/install-aarch64-gnu-tools.sh"
+            musl_linker: ""
+            gnu_linker: aarch64-linux-gnu-gcc
+            rustflags: ""
           - target: aarch64-apple-darwin
             os: macos-latest
-            musl_deps: false
-            linker: ""
+            deps_script: ""
+            musl_linker: ""
+            gnu_linker: ""
             rustflags: ""
           - target: x86_64-apple-darwin
             os: macos-latest
-            musl_deps: false
-            linker: ""
+            deps_script: ""
+            musl_linker: ""
+            gnu_linker: ""
             rustflags: ""
     runs-on: ${{ matrix.os }}
 
@@ -161,13 +177,14 @@ jobs:
       - name: Rust dependency cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Install musl tools
-        if: matrix.musl_deps
-        run: ./scripts/install-musl-tools.sh
+      - name: Install target build tools
+        if: matrix.deps_script != ''
+        run: ${{ matrix.deps_script }}
 
       - name: Build and package pgvisor CLI
         env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.linker }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: ${{ matrix.musl_linker }}
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: ${{ matrix.gnu_linker }}
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: ./scripts/build-cli-release.sh ${{ matrix.target }}
 
