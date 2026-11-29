@@ -20,7 +20,7 @@ use api::{
     build_api_router, resolve_sidecar_ports, spawn_api_server, ApiState, BackupRetentionConfig,
     SessionTokenSigner, SuperuserAllowlist,
 };
-use config::{LogStatement, PostgresConfig};
+use config::{parse_archive_timeout_secs, LogStatement, PostgresConfig};
 use control::{build_control_router, spawn_control_server, SidecarState};
 pub use control::{SidecarEventRecord, StatusResponse};
 use election::spawn_election_monitor;
@@ -201,10 +201,14 @@ async fn main() -> Result<()> {
         .and_then(|v| LogStatement::parse(&v))
         .unwrap_or(LogStatement::Mod);
 
+    let archive_timeout_secs =
+        parse_archive_timeout_secs(env::var("PGVISOR_ARCHIVE_TIMEOUT_SECS").ok().as_deref());
+
     let config = PostgresConfig {
         port,
         primary_conninfo,
         archive_command: Some(archive_cmd),
+        archive_timeout_secs,
         restore_command: Some(restore_cmd),
         ssl,
         ssl_cert_file,

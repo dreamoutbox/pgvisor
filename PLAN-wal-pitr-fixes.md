@@ -56,13 +56,13 @@ Address the four issues identified in `PGVISOR_WAL.md`:
 
 ---
 
-### Phase 4: Configurable shadow recovery timeout & `archive_timeout` [STATUS: TODO]
+### Phase 4: Configurable shadow recovery timeout & `archive_timeout` [STATUS: DONE]
 - Goal: Prevent large WAL replays from aborting after 15 seconds and allow periodic WAL flushing on low-traffic clusters.
 - Tasks:
-  - [ ] Add a helper in `crates/pgvisor-sidecar/src/supervisor.rs` reading `PGVISOR_RESTORE_TIMEOUT_SECS` (default `300`, minimum `15`) and pass `timeout_secs * 2` (500 ms interval) to `wait_shadow_ready` in `restore_from_snapshot`.
-  - [ ] Add `pub archive_timeout_secs: Option<u32>` (default `None`) to `PostgresConfig` in `crates/pgvisor-sidecar/src/config.rs`, populated in `crates/pgvisor-sidecar/src/main.rs` from `PGVISOR_ARCHIVE_TIMEOUT_SECS` (default `60` if unset or `0` to disable).
-  - [ ] Emit `archive_timeout = <secs>` in `ConfigGenerator::write_postgresql_conf` when `archive_command.is_some()` and `archive_timeout_secs` is `Some(s)` with `s > 0`.
-  - [ ] Add unit tests covering `PGVISOR_RESTORE_TIMEOUT_SECS` parsing and `archive_timeout` config generation.
+  - [x] Add a helper in `crates/pgvisor-sidecar/src/supervisor.rs` reading `PGVISOR_RESTORE_TIMEOUT_SECS` (default `300`, minimum `15`) and pass `timeout_secs * 2` (500 ms interval) to `wait_shadow_ready` in `restore_from_snapshot`.
+  - [x] Add `pub archive_timeout_secs: Option<u32>` (default `None`) to `PostgresConfig` in `crates/pgvisor-sidecar/src/config.rs`, populated in `crates/pgvisor-sidecar/src/main.rs` from `PGVISOR_ARCHIVE_TIMEOUT_SECS` (default `60` if unset or `0` to disable).
+  - [x] Emit `archive_timeout = <secs>` in `ConfigGenerator::write_postgresql_conf` when `archive_command.is_some()` and `archive_timeout_secs` is `Some(s)` with `s > 0`.
+  - [x] Add unit tests covering `PGVISOR_RESTORE_TIMEOUT_SECS` parsing and `archive_timeout` config generation.
 - Done when: `cargo nextest run --test-threads 1 --fail-fast -p pgvisor-sidecar` passes and generated `postgresql.conf` includes `archive_timeout` when configured.
 
 ---

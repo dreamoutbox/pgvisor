@@ -825,6 +825,20 @@ impl PostgresSupervisor {
         }
     }
 
+    const DEFAULT_RESTORE_TIMEOUT_SECS: u32 = 300;
+    const MIN_RESTORE_TIMEOUT_SECS: u32 = 15;
+
+    /// Parses `PGVISOR_RESTORE_TIMEOUT_SECS` into a retry count for 500 ms polling intervals.
+    ///
+    /// Defaults to 300 seconds (600 retries) and clamps to at least 15 seconds (30 retries).
+    pub(crate) fn parse_restore_timeout_retries(raw: Option<&str>) -> u32 {
+        let secs = raw
+            .and_then(|v| v.trim().parse::<u32>().ok())
+            .unwrap_or(Self::DEFAULT_RESTORE_TIMEOUT_SECS)
+            .max(Self::MIN_RESTORE_TIMEOUT_SECS);
+        secs.saturating_mul(2)
+    }
+
     /// Restores PostgreSQL data directory from basebackup tarball bytes using shadow staging.
     ///
     /// Executes extraction and recovery inside a staging directory on an alternate port (`config.port + 1`)
@@ -880,8 +894,11 @@ impl PostgresSupervisor {
         };
 
         // 5. Wait for shadow recovery and promote
+        let shadow_retries = Self::parse_restore_timeout_retries(
+            std::env::var("PGVISOR_RESTORE_TIMEOUT_SECS").ok().as_deref(),
+        );
         let wait_result = self
-            .wait_shadow_ready(&mut shadow_child, &staging_dir, staging_config.port, 30)
+            .wait_shadow_ready(&mut shadow_child, &staging_dir, staging_config.port, shadow_retries)
             .await;
 
         if let Err(e) = wait_result {
@@ -1346,6 +1363,14 @@ mod tests {
         assert!(staging_latest.recovery_target_xid.is_none());
         assert_eq!(staging_latest.recovery_target_action.as_deref(), Some("promote"));
         assert!(staging_latest.restore_command.is_some());
+    }
+
+    #[test]
+    fn test_parse_restore_timeout_retries() {
+        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(None), 600);
+        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("600")), 1200);
+        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("5")), 30);
+        assert_eq!(PostgresSupervisor::parse_restore_timeout_retries(Some("bad")), 600);
     }
 
     #[tokio::test]

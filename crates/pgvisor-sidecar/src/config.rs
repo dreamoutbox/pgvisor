@@ -13,6 +13,22 @@ pub enum ConfigError {
     MissingDataDir(PathBuf),
 }
 
+const DEFAULT_ARCHIVE_TIMEOUT_SECS: u32 = 60;
+
+/// Parses `PGVISOR_ARCHIVE_TIMEOUT_SECS` into an optional PostgreSQL `archive_timeout` value in seconds.
+///
+/// Defaults to `Some(60)` when unset or unparseable; returns `None` when explicitly set to `"0"` to disable.
+///
+/// # Arguments
+/// * `raw` - Optional raw environment variable string.
+pub fn parse_archive_timeout_secs(raw: Option<&str>) -> Option<u32> {
+    match raw.and_then(|v| v.trim().parse::<u32>().ok()) {
+        Some(0) => None,
+        Some(secs) => Some(secs),
+        None => Some(DEFAULT_ARCHIVE_TIMEOUT_SECS),
+    }
+}
+
 /// Converts an RFC 3339 timestamp (e.g. `2026-11-02T00:29:36Z`) into the
 /// `YYYY-MM-DD HH:MM:SS[.f]+00` form accepted by Postgres `recovery_target_time`
 /// (Postgres rejects the `T`/`Z` form). Non-RFC 3339 input is returned unchanged.
@@ -90,6 +106,8 @@ pub struct PostgresConfig {
     pub wal_keep_size: String,
     pub log_statement: LogStatement,
     pub archive_command: Option<String>,
+    /// Optional PostgreSQL `archive_timeout` in seconds (`0`/None disables).
+    pub archive_timeout_secs: Option<u32>,
     pub restore_command: Option<String>,
     pub primary_conninfo: Option<String>,
     /// Forces `recovery.signal` creation for archive recovery (e.g. `RecoveryTarget::Latest`).
@@ -112,6 +130,7 @@ impl Default for PostgresConfig {
             wal_keep_size: "1GB".to_string(),
             log_statement: LogStatement::Mod,
             archive_command: None,
+            archive_timeout_secs: None,
             restore_command: None,
             primary_conninfo: None,
             enable_recovery: false,
@@ -220,6 +239,9 @@ impl ConfigGenerator {
                 "archive_mode = on\n\
                 archive_command = '{archive_cmd}'\n"
             ));
+            if let Some(timeout_secs) = config.archive_timeout_secs.filter(|&s| s > 0) {
+                conf_content.push_str(&format!("archive_timeout = {timeout_secs}\n"));
+            }
         }
 
         if let Some(restore_cmd) = &config.restore_command {
@@ -467,5 +489,33 @@ mod tests {
         let conf = fs::read_to_string(dir.path().join("postgresql.conf")).unwrap();
         assert!(conf.contains("log_statement = 'mod'"));
         assert!(conf.contains("log_line_prefix = '%m [%p] tx=%x: '"));
+    }
+
+    #[test]
+    fn test_archive_timeout_parsing_and_generation() {
+        assert_eq!(parse_archive_timeout_secs(None), Some(60));
+        assert_eq!(parse_archive_timeout_secs(Some("120")), Some(120));
+        assert_eq!(parse_archive_timeout_secs(Some("0")), None);
+        assert_eq!(parse_archive_timeout_secs(Some("invalid")), Some(60));
+
+        let dir = tempdir().unwrap();
+        let config = PostgresConfig {
+            archive_command: Some("pgvisor-sidecar archive %p %f".into()),
+            archive_timeout_secs: Some(90),
+            ..Default::default()
+        };
+        ConfigGenerator::write_configs(dir.path(), &config).unwrap();
+        let conf = fs::read_to_string(dir.path().join("postgresql.conf")).unwrap();
+        assert!(conf.contains("archive_timeout = 90"));
+
+        let dir_disabled = tempdir().unwrap();
+        let config_disabled = PostgresConfig {
+            archive_command: Some("pgvisor-sidecar archive %p %f".into()),
+            archive_timeout_secs: None,
+            ..Default::default()
+        };
+        ConfigGenerator::write_configs(dir_disabled.path(), &config_disabled).unwrap();
+        let conf_disabled = fs::read_to_string(dir_disabled.path().join("postgresql.conf")).unwrap();
+        assert!(!conf_disabled.contains("archive_timeout"));
     }
 }
