@@ -10,11 +10,12 @@ set -euo pipefail
 #   2. Installs base prerequisites (git, curl, ca-certificates, jq)
 #   3. Installs Docker Engine & Docker Compose v2 via official script
 #   4. Clones the PgVisor repository into /opt/pgvisor
-#   5. Pre-pulls container images for fast bootstrap
-#   6. Navigates to examples/ and starts cluster via ./pgvisorctl.sh up
-#   7. Configures UFW firewall rules if active
-#   8. Executes dev-mock-data.sh to seed schema, data, and backup snapshots
-#   9. Detects droplet public IP and configures /etc/motd & DEMO_INFO.txt
+#   5. Installs the native pgvisor CLI binary (GitHub Release or Cargo fallback)
+#   6. Pre-pulls container images for fast bootstrap
+#   7. Starts cluster via pgvisor -C /opt/pgvisor/examples up
+#   8. Configures UFW firewall rules if active
+#   9. Executes dev-mock-data.sh to seed schema, data, and backup snapshots
+#  10. Detects droplet public IP and configures /etc/motd & DEMO_INFO.txt
 #
 # Suitable for direct use as DigitalOcean Droplet User Data (cloud-init).
 # All output is strictly clean plain text (no ANSI escape codes).
@@ -24,6 +25,7 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/dreamoutbox/pgvisor.git}"
 REPO_BRANCH="${REPO_BRANCH:-master}"
 PGVISOR_IMAGE="${PGVISOR_IMAGE:-dreamoutbox/pgvisor:latest}"
+PGVISOR_CLI_VERSION="${PGVISOR_CLI_VERSION:-1.0.0}"
 S3_IMAGE="${S3_IMAGE:-rustfs/rustfs:latest}"
 SEED_DEMO_DATA="${SEED_DEMO_DATA:-true}"
 START_DEMO_APP="${START_DEMO_APP:-false}"
@@ -33,7 +35,7 @@ DO_BUILD="${DO_BUILD:-false}"
 SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
 SCRIPT_SOURCE_DIR="$(cd "${SCRIPT_DIR}" >/dev/null 2>&1 && pwd)"
 SCRIPT_SOURCE_DIR="${SCRIPT_SOURCE_DIR:-$PWD}"
-if [ -f "${SCRIPT_SOURCE_DIR}/examples/pgvisorctl.sh" ]; then
+if [ -f "${SCRIPT_SOURCE_DIR}/examples/docker-compose.yml" ] && [ -f "${SCRIPT_SOURCE_DIR}/Cargo.toml" ]; then
     INSTALL_DIR="${INSTALL_DIR:-${SCRIPT_SOURCE_DIR}}"
 else
     INSTALL_DIR="${INSTALL_DIR:-/opt/pgvisor}"
@@ -240,6 +242,84 @@ clone_or_update_repo() {
 }
 
 # ------------------------------------------------------------------------------
+# Function: install_pgvisor_cli
+# Purpose : Ensure the native `pgvisor` CLI binary is installed in
+#           /usr/local/bin/pgvisor. Downloads and verifies the release tarball
+#           from GitHub Releases, falling back to a local Cargo release build
+#           via dev-build-cli.sh if download or verification fails.
+# Inputs  : $1 - install_dir: Path to cloned pgvisor root directory
+#           $2 - cli_version: Release version tag (without leading 'v')
+# Example : install_pgvisor_cli "/opt/pgvisor" "1.0.0"
+# ------------------------------------------------------------------------------
+install_pgvisor_cli() {
+    local install_dir="$1"
+    local cli_version="${2#v}"
+
+    if command -v pgvisor >/dev/null 2>&1; then
+        log_info "pgvisor CLI is already installed ($(command -v pgvisor))."
+        return 0
+    fi
+
+    local arch
+    arch="$(uname -m)"
+    local target=""
+    case "${arch}" in
+        x86_64)
+            target="x86_64-unknown-linux-musl"
+            ;;
+        aarch64|arm64)
+            target="aarch64-unknown-linux-musl"
+            ;;
+        *)
+            log_warn "Unsupported architecture '${arch}' for pre-built pgvisor CLI release."
+            ;;
+    esac
+
+    if [ -n "${target}" ]; then
+        local archive="pgvisor-${cli_version}-${target}.tar.gz"
+        local base_url="https://github.com/dreamoutbox/pgvisor/releases/download/v${cli_version}"
+        local tmp_dir
+        tmp_dir="$(mktemp -d)"
+
+        log_info "Downloading pgvisor CLI v${cli_version} (${target})..."
+        if curl -fsSL "${base_url}/${archive}" -o "${tmp_dir}/${archive}" && \
+           curl -fsSL "${base_url}/SHA256SUMS" -o "${tmp_dir}/SHA256SUMS" && \
+           (cd "${tmp_dir}" && grep -F "${archive}" SHA256SUMS | sha256sum -c - >/dev/null) && \
+           tar -xzf "${tmp_dir}/${archive}" -C "${tmp_dir}" pgvisor && \
+           [ -f "${tmp_dir}/pgvisor" ] && \
+           mkdir -p /usr/local/bin && \
+           mv "${tmp_dir}/pgvisor" /usr/local/bin/pgvisor && \
+           chmod 755 /usr/local/bin/pgvisor; then
+            rm -rf "${tmp_dir}"
+            log_info "Installed pgvisor CLI v${cli_version} to /usr/local/bin/pgvisor."
+            return 0
+        fi
+
+        rm -rf "${tmp_dir}"
+        log_warn "Failed to download or verify pgvisor CLI v${cli_version} from GitHub Releases."
+    fi
+
+    local build_script="${install_dir}/dev-build-cli.sh"
+    if command -v cargo >/dev/null 2>&1 && [ -f "${build_script}" ]; then
+        log_info "Falling back to building pgvisor CLI from source via '${build_script}'..."
+        chmod +x "${build_script}"
+        if "${build_script}" --release && \
+           [ -f "${install_dir}/target/release/pgvisor" ] && \
+           mkdir -p /usr/local/bin && \
+           cp "${install_dir}/target/release/pgvisor" /usr/local/bin/pgvisor && \
+           chmod 755 /usr/local/bin/pgvisor; then
+            log_info "Built and installed pgvisor CLI to /usr/local/bin/pgvisor."
+            return 0
+        fi
+        log_error "Failed to build and install pgvisor CLI from source."
+        return 1
+    fi
+
+    log_error "Could not install pgvisor CLI v${cli_version} and no local cargo fallback is available."
+    return 1
+}
+
+# ------------------------------------------------------------------------------
 # Function: prepull_images
 # Purpose : Pre-pull container images from Docker Hub to avoid slow on-droplet
 #           Rust compilation and speed up cluster bootstrap.
@@ -253,7 +333,7 @@ prepull_images() {
 
     log_info "Pre-pulling Docker images to ensure fast bootstrap..."
     log_info "Pulling '${pgvisor_image}'..."
-    docker pull "${pgvisor_image}" || log_warn "Could not pre-pull '${pgvisor_image}'; pgvisorctl will handle resolution."
+    docker pull "${pgvisor_image}" || log_warn "Could not pre-pull '${pgvisor_image}'; pgvisor CLI will handle resolution."
 
     log_info "Pulling '${s3_image}'..."
     docker pull "${s3_image}" || log_warn "Could not pre-pull '${s3_image}'; docker compose will handle resolution."
@@ -383,10 +463,10 @@ generate_demo_showcase_summary() {
   Demo Showcase Scenarios & Commands
 --------------------------------------------------------------------------------
   1. Inspect Cluster Health & Topology:
-     cd ${install_dir}/examples && ./pgvisorctl.sh status
+     pgvisor -C ${install_dir}/examples status
 
   2. Stream Live Cluster Logs:
-     cd ${install_dir}/examples && ./pgvisorctl.sh logs
+     pgvisor -C ${install_dir}/examples logs
 
   3. Query Seeded Mock Data (read queries split to standby replicas):
      psql -h ${public_ip} -p 5432 -U postgres -d postgres -c "SELECT * FROM pgvisor_demo;"
@@ -407,8 +487,8 @@ generate_demo_showcase_summary() {
      ${install_dir}/dev-mock-data.sh
 
   8. Stop or Clean the Cluster:
-     cd ${install_dir}/examples && ./pgvisorctl.sh down
-     cd ${install_dir}/examples && ./pgvisorctl.sh clean -y
+     pgvisor -C ${install_dir}/examples down
+     pgvisor -C ${install_dir}/examples clean -y
 ================================================================================
 EOF
 )
@@ -439,14 +519,15 @@ usage() {
     echo "DigitalOcean Droplet startup and demo showcase launcher for PgVisor."
     echo ""
     echo "Options:"
-    echo "  --repo=URL           Git repository URL (default: https://github.com/dreamoutbox/pgvisor.git)"
-    echo "  --branch=BRANCH      Git branch to checkout (default: master)"
-    echo "  --dir=PATH           Target installation directory (default: /opt/pgvisor)"
-    echo "  --image=IMAGE        PgVisor Docker image (default: dreamoutbox/pgvisor:latest)"
-    echo "  --skip-seed          Skip running dev-mock-data.sh for mock data and snapshots"
-    echo "  --with-demo-app      Also launch Python MVC demo web app on port 5000"
-    echo "  --build              Force building Docker images from source"
-    echo "  -h, --help           Show this help message"
+    echo "  --repo=URL               Git repository URL (default: https://github.com/dreamoutbox/pgvisor.git)"
+    echo "  --branch=BRANCH          Git branch to checkout (default: master)"
+    echo "  --dir=PATH               Target installation directory (default: /opt/pgvisor)"
+    echo "  --image=IMAGE            PgVisor Docker image (default: dreamoutbox/pgvisor:latest)"
+    echo "  --cli-version=VERSION    PgVisor CLI release version (default: 1.0.0)"
+    echo "  --skip-seed              Skip running dev-mock-data.sh for mock data and snapshots"
+    echo "  --with-demo-app          Also launch Python MVC demo web app on port 5000"
+    echo "  --build                  Force building Docker images from source"
+    echo "  -h, --help               Show this help message"
 }
 
 # Parse command line options
@@ -466,6 +547,10 @@ while [ $# -gt 0 ]; do
             ;;
         --image=*)
             PGVISOR_IMAGE="${1#*=}"
+            shift
+            ;;
+        --cli-version=*)
+            PGVISOR_CLI_VERSION="${1#*=}"
             shift
             ;;
         --skip-seed)
@@ -503,28 +588,25 @@ setup_swap_if_needed
 install_prerequisites
 install_docker
 clone_or_update_repo "${REPO_URL}" "${REPO_BRANCH}" "${INSTALL_DIR}"
+install_pgvisor_cli "${INSTALL_DIR}" "${PGVISOR_CLI_VERSION}"
 
 if [ "${DO_BUILD}" = false ]; then
     prepull_images "${PGVISOR_IMAGE}" "${S3_IMAGE}"
 fi
 
-log_info "Navigating to '${INSTALL_DIR}/examples'..."
-cd "${INSTALL_DIR}/examples"
-
-chmod +x pgvisorctl.sh
 if [ "${DO_BUILD}" = true ]; then
     log_info "Launching PgVisor cluster with --build..."
-    ./pgvisorctl.sh up --build
+    pgvisor -C "${INSTALL_DIR}/examples" up --build
 else
     log_info "Launching PgVisor cluster..."
-    ./pgvisorctl.sh up
+    pgvisor -C "${INSTALL_DIR}/examples" up
 fi
 
 if [ "${START_DEMO_APP}" = true ]; then
-    if [ -f "./run-demo-app.sh" ]; then
+    if [ -f "${INSTALL_DIR}/examples/run-demo-app.sh" ]; then
         log_info "Launching Python MVC demo web application on port 5000..."
-        chmod +x run-demo-app.sh
-        ./run-demo-app.sh up
+        chmod +x "${INSTALL_DIR}/examples/run-demo-app.sh"
+        (cd "${INSTALL_DIR}/examples" && ./run-demo-app.sh up)
     fi
 fi
 
