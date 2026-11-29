@@ -64,6 +64,7 @@ def generate_profiles():
         # Adjust relative paths for build context and volumes from composes/
         content = re.sub(r'context:\s*\.', 'context: ..', content)
         content = re.sub(r'-\s*\./scripts:', '- ../scripts:', content)
+        content = re.sub(r'-\s*\./pgdog/', '- ../pgdog/', content)
 
         # Replace container names with test-scoped names
         def replace_container_name(match):
@@ -81,7 +82,10 @@ def generate_profiles():
 
         if name == "tls":
             content = content.replace("PGVISOR_TLS_ENABLED: ${PGVISOR_TLS_ENABLED:-false}", 'PGVISOR_TLS_ENABLED: "true"')
-            content = content.replace("PGVISOR_TLS_REQUIRED: ${PGVISOR_TLS_REQUIRED:-false}", 'PGVISOR_TLS_REQUIRED: "true"')
+            content = content.replace(
+                "- ../pgdog/pgdog.toml:/pgdog/pgdog.toml:ro",
+                "- ../pgdog/pgdog.tls.toml:/pgdog/pgdog.toml:ro\n      - ../certs/proxy.crt:/pgdog/tls/proxy.crt:ro\n      - ../certs/proxy.key:/pgdog/tls/proxy.key:ro",
+            )
 
         out_file = OUTPUT_DIR / f"docker-compose.{name}.yml"
         with open(out_file, "w", encoding="utf-8") as f:

@@ -48,8 +48,12 @@ echo "============================================================="
 echo "  PgVisor TLS/SSL Mode Test: ${PROJECT_NAME}"
 echo "============================================================="
 
-# 1. Start cluster with TLS compose profile
-echo "[1/6] Starting test cluster with TLS enabled..."
+# 1. Ensure proxy TLS certificates exist and start cluster with TLS compose profile
+echo "[1/6] Ensuring TLS certificates exist and starting test cluster with TLS enabled..."
+if [ ! -f "${REPO_ROOT}/certs/proxy.crt" ] || [ ! -f "${REPO_ROOT}/certs/proxy.key" ]; then
+    "${REPO_ROOT}/dev-generate-ssl.sh"
+fi
+chmod 600 "${REPO_ROOT}/certs/proxy.key"
 cluster_up "${PROJECT_NAME}" "${COMPOSE_FILE}"
 
 echo "Waiting for containers to report healthy..."
@@ -79,12 +83,12 @@ for node in "${NODE1_CONTAINER}" "${NODE2_CONTAINER}" "${NODE3_CONTAINER}"; do
 done
 echo "PASS: All PostgreSQL nodes have valid auto-generated TLS certificates and ssl=on."
 
-# 3. Verify proxy certificate generation
+# 3. Verify proxy certificate mount
 echo ""
-echo "[3/6] Verifying proxy certificate in volume..."
-docker exec "${PROXY_CONTAINER}" test -f /var/lib/postgresql/tls/proxy.crt
-docker exec "${PROXY_CONTAINER}" test -f /var/lib/postgresql/tls/proxy.key
-proxy_key_perms=$(docker exec "${PROXY_CONTAINER}" stat -c "%a" /var/lib/postgresql/tls/proxy.key)
+echo "[3/6] Verifying mounted proxy TLS certificate and key..."
+docker exec "${PROXY_CONTAINER}" test -f /pgdog/tls/proxy.crt
+docker exec "${PROXY_CONTAINER}" test -f /pgdog/tls/proxy.key
+proxy_key_perms=$(docker exec "${PROXY_CONTAINER}" stat -c "%a" /pgdog/tls/proxy.key)
 if [ "${proxy_key_perms}" != "600" ]; then
     echo "FAIL: proxy.key permissions are ${proxy_key_perms}, expected 600" >&2
     exit 1
@@ -94,8 +98,8 @@ echo "PASS: Proxy certificate and key present with 600 permissions."
 # 4. Verify unencrypted connection is rejected when TLS is required
 echo ""
 echo "[4/6] Verifying unencrypted connection rejection..."
-plain_output=$(psql "sslmode=disable host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -c "SELECT 1;" 2>&1 || true)
-if echo "${plain_output}" | grep -qi "TLS/SSL is required"; then
+plain_output=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql "sslmode=disable host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -c "SELECT 1;" 2>&1 || true)
+if echo "${plain_output}" | grep -qiE "only TLS connections are allowed|TLS/SSL is required"; then
     echo "PASS: Unencrypted connection rejected with expected TLS required error message:"
     echo "  ${plain_output}"
 else
@@ -107,7 +111,7 @@ fi
 # 5. Verify encrypted connection (sslmode=require) and query execution
 echo ""
 echo "[5/6] Verifying encrypted client queries (sslmode=require)..."
-res=$(psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -t -A -c "SELECT 42 as answer;")
+res=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -t -A -c "SELECT 42 as answer;")
 if [ "${res}" = "42" ]; then
     echo "PASS: Connected over TLS and received expected result '42'."
 else
@@ -116,7 +120,7 @@ else
 fi
 
 # Test DDL and DML operations over TLS
-psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" << 'EOF' > /dev/null
+PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" << 'EOF' > /dev/null
 DROP TABLE IF EXISTS tls_test_table;
 CREATE TABLE tls_test_table (id INT PRIMARY KEY, secret_msg TEXT);
 INSERT INTO tls_test_table VALUES (1, 'pgvisor-tls-verified');
@@ -125,7 +129,7 @@ EOF
 # Reads may hit a lagging replica; poll until the row is replicated.
 val=""
 for attempt in $(seq 1 10); do
-    val=$(psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -t -A -c "SELECT secret_msg FROM tls_test_table WHERE id = 1;" 2>/dev/null || true)
+    val=$(PGPASSWORD="${POSTGRES_PASSWORD:-postgres}" psql "sslmode=require host=${PROXY_HOST} port=${PROXY_PORT} user=postgres dbname=postgres" -t -A -c "SELECT secret_msg FROM tls_test_table WHERE id = 1;" 2>/dev/null || true)
     [ "${val}" = "pgvisor-tls-verified" ] && break
     sleep 1
 done

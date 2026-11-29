@@ -31,12 +31,12 @@
   - [x] Remove unused `proxy_tls_data` volume from non-TLS `docker-compose.yml` if no longer referenced.
 - Done when: `docker compose up -d` starts cleanly; via `localhost:5432`, `SELECT pg_is_in_recovery()` returns `t` (standby), writes (`CREATE TABLE`/`INSERT`) succeed on the leader, and a newly created SQL role can authenticate through PgDog.
 
-### Phase 3: Migrate TLS configuration and `test-tls.sh` [STATUS: TODO]
+### Phase 3: Migrate TLS configuration and `test-tls.sh` [STATUS: DONE]
 - Goal: Support client-to-PgDog TLS using mounted PEM certificates and keep TLS integration tests green.
 - Tasks:
-  - [ ] Create `pgdog/pgdog.tls.toml` extending the base config with `tls_certificate`, `tls_private_key`, and `tls_client_required = true`.
-  - [ ] Update `docker-compose.with-tls.yml` so `pgvisor-proxy` uses `ghcr.io/pgdogdev/pgdog` with mounted `pgdog.tls.toml`, `users.toml`, and `./certs/proxy.crt` + `./certs/proxy.key`.
-  - [ ] Update `scripts/generate_test_composes.py` (`tls` profile) and `tests/test-tls.sh` to generate/mount PEM certificates (e.g., via `dev-generate-ssl.sh` or test-scoped cert generation before `cluster_up`) and verify PgDog TLS handshake (`sslmode=require`, plain rejection, `openssl s_client -starttls postgres`) instead of asserting proxy self-generation in `/var/lib/postgresql/tls`.
+  - [x] Create `pgdog/pgdog.tls.toml` extending the base config with `tls_certificate`, `tls_private_key`, and `tls_client_required = true`.
+  - [x] Update `docker-compose.with-tls.yml` so `pgvisor-proxy` uses `ghcr.io/pgdogdev/pgdog` with mounted `pgdog.tls.toml`, `users.toml`, and `./certs/proxy.crt` + `./certs/proxy.key`.
+  - [x] Update `scripts/generate_test_composes.py` (`tls` profile) and `tests/test-tls.sh` to generate/mount PEM certificates (e.g., via `dev-generate-ssl.sh` or test-scoped cert generation before `cluster_up`) and verify PgDog TLS handshake (`sslmode=require`, plain rejection, `openssl s_client -starttls postgres`) instead of asserting proxy self-generation in `/var/lib/postgresql/tls`.
 - Done when: `./tests/test-tls.sh` passes end-to-end.
 
 ### Phase 4: Regenerate test composes and verify integration tests [STATUS: TODO]
