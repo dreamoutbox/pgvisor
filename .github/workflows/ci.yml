@@ -37,11 +37,19 @@ jobs:
       - name: Rust dependency cache
         uses: Swatinem/rust-cache@v2
 
+      - name: Setup cargo-binstall
+        uses: taiki-e/install-action@cargo-binstall
+
+      - name: Install cargo-nextest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: cargo binstall -y cargo-nextest
+
       - name: Cargo check
         run: cargo check --workspace
 
       - name: Cargo unit tests
-        run: cargo test --workspace
+        run: cargo nextest run --workspace --test-threads 1 --fail-fast
 
       - name: Install test client dependencies
         run: |

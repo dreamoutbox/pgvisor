@@ -698,7 +698,11 @@ impl BackupManager {
 mod tests {
     use super::*;
     use opendal::services::Fs;
+    use std::sync::Mutex;
     use tempfile::tempdir;
+
+    /// Serializes tests that mutate process-global environment variables under parallel `cargo test`.
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[tokio::test]
     async fn test_wal_archive_and_restore() {
@@ -895,6 +899,8 @@ mod tests {
 
     #[test]
     fn test_backup_schedule_from_env() {
+        let _env_guard = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+
         std::env::set_var("PGVISOR_S3_ENDPOINT", "http://s3.internal:9000");
         std::env::set_var("PGVISOR_S3_BUCKET", "custom-bucket");
         std::env::set_var("PGVISOR_S3_REGION", "ap-southeast-1");
@@ -932,6 +938,8 @@ mod tests {
 
     #[test]
     fn test_backup_schedule_from_env_missing_s3_does_not_fallback() {
+        let _env_guard = ENV_LOCK.lock().unwrap_or_else(|err| err.into_inner());
+
         std::env::remove_var("PGVISOR_S3_ENDPOINT");
         std::env::remove_var("PGVISOR_S3_BUCKET");
         std::env::remove_var("PGVISOR_S3_ACCESS_KEY");
